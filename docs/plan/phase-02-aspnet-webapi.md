@@ -16,7 +16,7 @@
 | Buổi | Nội dung | Sản phẩm đầu ra | Trạng thái |
 | :---: | :--- | :--- | :---: |
 | 11 | HTTP, REST, request/response, status code | Phác thảo hợp đồng API ([v1-companies-contract.md](../api/v1-companies-contract.md)) | `[x]` |
-| 12 | Tạo ASP.NET Core Web API, routing, controller | API đầu tiên | `[ ]` |
+| 12 | Tạo ASP.NET Core Web API, routing, controller | API đầu tiên (`Ioc.Api` + `CompaniesController` + `ApiResponse<T>`) | `[x]` |
 | 13 | DTO, JSON, model binding | API nhận và trả DTO | `[ ]` |
 | 14 | Middleware và HTTP pipeline | Middleware xử lý request | `[ ]` |
 | 15 | DI, Service layer, cấu hình ứng dụng | API `Company` có phân lớp | `[ ]` |

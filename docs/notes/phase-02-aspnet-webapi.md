@@ -32,13 +32,27 @@
   3. **Thiết kế API Contract trước khi viết Controller (Contract-first mindset):** Giúp Frontend/Flutter và Backend thống nhất schema request/response từ đầu, tránh việc trả nhầm trực tiếp domain entity ra ngoài.
 
 ## Buổi 12 — Tạo ASP.NET Core Web API, routing, controller
-- **Ngày học:**
+- **Ngày học:** 14/12/2026
 - **Kiến thức cốt lõi:**
+  - **Cấu trúc project ASP.NET Core Web API (`Microsoft.NET.Sdk.Web`):**
+    - `Program.cs` gồm 2 giai đoạn rõ ràng: đăng ký dịch vụ vào DI Container (`builder.Services.AddControllers()`, `AddOpenApi()`) và cấu hình HTTP Pipeline (`app.MapControllers()`, `app.Run()`).
+    - `Properties/launchSettings.json` cấu hình URL/port (`http://localhost:5069`) và `ASPNETCORE_ENVIRONMENT=Development` khi chạy local.
+    - Solution `.slnx` (`.NET 10`) gom cả `IocLearning` (Console Phase 01) và `Ioc.Api` (Web API Phase 02) để build chung mà không ảnh hưởng lẫn nhau (`DefaultItemExcludes` loại `Ioc.Api/**` khỏi Console csproj).
+  - **Controller & Attribute Routing:**
+    - Kế thừa `ControllerBase` (nhẹ hơn `Controller` vì không chứa View/Razor) và gắn `[ApiController]` để bật các hành vi chuẩn API (tự động model binding, trả `400` khi ModelState lỗi).
+    - Định tuyến bằng `[Route("api/v1/companies")]` kết hợp `[HttpGet]`, `[HttpGet("{id:guid}")]`, `[HttpGet("by-tax-code/{taxCode}")]`, `[HttpPost]`, `[HttpDelete("{id:guid}")]`.
+    - **Route Constraint (`:guid`):** giúp phân biệt đường dẫn rõ ràng và tự loại các `id` sai định dạng trước khi vào action.
+  - **`ActionResult<T>` & `CreatedAtAction`:**
+    - `ActionResult<ApiResponse<T>>` vừa định rõ kiểu dữ liệu trả về (hữu ích cho OpenAPI/Swagger), vừa cho phép trả các mã trạng thái khác nhau (`Ok`, `CreatedAtAction`, `BadRequest`, `StatusCode(404/409)`).
+    - `CreatedAtAction(nameof(GetById), new { id = created.Id }, ...)` tự động sinh HTTP `201 Created` kèm header `Location`.
 - **Áp dụng vào IOC/ERP:**
+  - Tạo solution `IocLearning.slnx` và project `Ioc.Api` (.NET 10).
+  - Dựng sẵn khung response thống nhất `ApiResponse<T>` (`success`, `code`, `message`, `data`, `errors`, `traceId`), `ApiErrorCodes`, và lớp nền `ApiControllerBase` tự gắn `HttpContext.TraceIdentifier`.
+  - Xây dựng `HealthController` (`GET /api/v1/health`) và `CompaniesController` (`/api/v1/companies`) kèm file `Ioc.Api/Ioc.Api.http` và kiểm thử thực tế thành công các case `200`, `201` (có `Location`), `400`, `404`, `409`.
 - **3 điều rút ra / Vấn đề còn vướng:**
-  1. 
-  2. 
-  3. 
+  1. **Tạo `ApiControllerBase` ngay từ đầu giúp code Controller cực sạch:** Không phải lặp lại việc khởi tạo `ApiResponse<T>` và gắn `TraceId` ở từng action; sau này đổi format hay thêm metadata chỉ sửa một chỗ.
+  2. **Đặt `DefaultItemExcludes` khi đặt project mới trong thư mục con của project cũ:** SDK-style `.csproj` tự động gom mọi file `**/*.cs` bên dưới thư mục chứa nó; nếu không exclude `Ioc.Api/**` trong `IocLearning.csproj` sẽ bị lỗi biên dịch trùng lặp.
+  3. **Tránh nhầm `Controller` với `ControllerBase`:** Web API thuần JSON luôn kế thừa `ControllerBase` + `[ApiController]`, không kế thừa `Controller` (dành cho MVC có Razor View).
 
 ## Buổi 13 — DTO, JSON, model binding
 - **Ngày học:**

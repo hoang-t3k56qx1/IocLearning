@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Ioc.Api/Ioc.Api.csproj" />
+  <Project Path="IocLearning.csproj" />
+</Solution>
