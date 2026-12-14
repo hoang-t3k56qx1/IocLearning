@@ -1,6 +1,9 @@
 ﻿using IocLearning.Models;
+using IocLearning.Services;
 
-// ===== KHỞI TẠO DỮ LIỆU MẪU =====
+// ===== KHỞI TẠO KHO DỮ LIỆU KCN (CompanyRegistry) =====
+var registry = new CompanyRegistry();
+
 var companyAbc = new Company(
     name: "Cong ty TNHH ABC",
     taxCode: "0101234567",
@@ -11,13 +14,16 @@ var companyAbc = new Company(
     lastInspectionAt: DateTime.UtcNow.AddDays(-15),
     isActive: true
 );
-// Thêm cả nhân viên chính thức (FullTimeEmployee) và hợp đồng (ContractEmployee)
 companyAbc.AddEmployee(new FullTimeEmployee("Nguyen Van An", "Giam doc nha may", baseSalary: 35_000_000m, allowance: 5_000_000m, new DateOnly(2019, 4, 1)));
 companyAbc.AddEmployee(new ContractEmployee("Tran Thi Binh", "Chuyen gia QC", hourlyRate: 250_000m, hoursWorked: 96, new DateOnly(2024, 6, 15)));
-
 var empResigned = new FullTimeEmployee("Le Minh Cuong", "Ky su van hanh", baseSalary: 16_000_000m, allowance: 1_500_000m, new DateOnly(2021, 2, 10));
 empResigned.Deactivate();
 companyAbc.AddEmployee(empResigned);
+
+// Thử thêm ngành nghề bằng HashSet: "fdi" bị bỏ qua tự động vì đã có "FDI"
+companyAbc.AddIndustry("San xuat");
+companyAbc.AddIndustry("FDI");
+companyAbc.AddIndustry("fdi"); // trùng (không phân biệt hoa/thường) -> trả về false
 
 var companyXyz = new Company(
     name: "Cong ty CP Dien tu XYZ",
@@ -32,6 +38,8 @@ var companyXyz = new Company(
 companyXyz.AddEmployee(new FullTimeEmployee("Pham Quoc Dung", "Ky su SMT", baseSalary: 18_500_000m, allowance: 2_000_000m, new DateOnly(2022, 9, 1)));
 companyXyz.AddEmployee(new FullTimeEmployee("Hoang Thu Ha", "Ke toan truong", baseSalary: 25_000_000m, allowance: 3_000_000m, new DateOnly(2023, 1, 5)));
 companyXyz.AddEmployee(new ContractEmployee("Do Gia Huy", "Ky su tu dong hoa", hourlyRate: 300_000m, hoursWorked: 80, new DateOnly(2024, 3, 20)));
+companyXyz.AddIndustry("Dien tu");
+companyXyz.AddIndustry("FDI");
 
 var companyMnp = new Company(
     name: "Cong ty TNHH Co khi MNP",
@@ -43,8 +51,13 @@ var companyMnp = new Company(
     lastInspectionAt: new DateTime(2025, 10, 1, 8, 30, 0, DateTimeKind.Utc),
     isActive: false
 );
+companyMnp.AddIndustry("Co khi");
+companyMnp.AddIndustry("San xuat");
 
-var companies = new List<Company> { companyAbc, companyXyz, companyMnp };
+// Đăng ký vào Registry (bên trong dùng Dictionary.TryAdd chống trùng MST)
+registry.TryRegister(companyAbc);
+registry.TryRegister(companyXyz);
+registry.TryRegister(companyMnp);
 
 // ===== VÒNG LẶP MENU CHÍNH =====
 bool running = true;
@@ -54,10 +67,12 @@ while (running)
     Console.WriteLine("1. Xem tat ca doanh nghiep");
     Console.WriteLine("2. Tim theo ten");
     Console.WriteLine("3. Loc theo so nhan vien toi thieu");
-    Console.WriteLine("4. Tim theo ma so thue (out)");
+    Console.WriteLine("4. Tim theo ma so thue (Dictionary O(1))");
     Console.WriteLine("5. Thong ke KCN (Tuple)");
     Console.WriteLine("6. Xem danh sach nhan su cua doanh nghiep");
     Console.WriteLine("7. Xuat bao cao tong hop (Interface & Polymorphism)");
+    Console.WriteLine("8. Dang ky them doanh nghiep moi (Array + Dictionary.TryAdd)");
+    Console.WriteLine("9. Thong ke nganh nghe KCN (HashSet + Dictionary)");
     Console.WriteLine("0. Thoat");
     Console.Write("Chon chuc nang: ");
 
@@ -67,13 +82,13 @@ while (running)
     switch (choice)
     {
         case "1":
-            PrintCompanies(companies);
+            PrintCompanies(registry.Companies);
             break;
 
         case "2":
             Console.Write("Nhap ten can tim: ");
             string keyword = (Console.ReadLine() ?? "").Trim();
-            var matched = SearchByName(companies, keyword);
+            var matched = SearchByName(registry.Companies, keyword);
             PrintCompanies(matched);
             break;
 
@@ -81,7 +96,7 @@ while (running)
             Console.Write("Nhap so nhan vien toi thieu: ");
             if (int.TryParse(Console.ReadLine(), out int minEmployees) && minEmployees >= 0)
             {
-                var filtered = FilterByEmployees(companies, minEmployees, onlyActive: true);
+                var filtered = FilterByEmployees(registry.Companies, minEmployees, onlyActive: true);
                 PrintCompanies(filtered);
             }
             else
@@ -93,7 +108,8 @@ while (running)
         case "4":
             Console.Write("Nhap ma so thue (VD: 0107654321): ");
             string taxCode = (Console.ReadLine() ?? "").Trim();
-            if (TryFindByTaxCode(companies, taxCode, out Company? found) && found is not null)
+            // Tra cứu O(1) trực tiếp từ Dictionary thay vì duyệt toàn bộ List!
+            if (registry.TryGetByTaxCode(taxCode, out Company? found) && found is not null)
             {
                 PrintCompanyDetail(found);
             }
@@ -104,9 +120,9 @@ while (running)
             break;
 
         case "5":
-            var (activeCount, totalEmployees, totalCapital) = GetSummary(companies);
+            var (activeCount, totalEmployees, totalCapital) = GetSummary(registry.Companies);
             Console.WriteLine("=== THONG KE KCN ===");
-            Console.WriteLine($"- Tong doanh nghiep: {companies.Count} (Dang hoat dong: {activeCount})");
+            Console.WriteLine($"- Tong doanh nghiep: {registry.Companies.Count} (Dang hoat dong: {activeCount})");
             Console.WriteLine($"- Tong nhan su dang lam viec: {totalEmployees:N0}");
             Console.WriteLine($"- Tong von dieu le (dang hoat dong): {totalCapital:N0} VND");
             break;
@@ -114,7 +130,7 @@ while (running)
         case "6":
             Console.Write("Nhap ma so thue de xem nhan su (VD: 0101234567): ");
             string empTaxCode = (Console.ReadLine() ?? "").Trim();
-            if (TryFindByTaxCode(companies, empTaxCode, out Company? targetCompany) && targetCompany is not null)
+            if (registry.TryGetByTaxCode(empTaxCode, out Company? targetCompany) && targetCompany is not null)
             {
                 PrintEmployees(targetCompany);
             }
@@ -125,14 +141,21 @@ while (running)
             break;
 
         case "7":
-            // Sức mạnh của Interface: gom cả Company lẫn Employee vào cùng 1 List<IReportable>
             var reportItems = new List<IReportable>();
-            foreach (var c in companies)
+            foreach (var c in registry.Companies)
             {
                 reportItems.Add(c);
                 reportItems.AddRange(c.Employees);
             }
             PrintCombinedReport(reportItems);
+            break;
+
+        case "8":
+            RegisterNewCompany(registry);
+            break;
+
+        case "9":
+            PrintIndustryStats(registry);
             break;
 
         case "0":
@@ -141,12 +164,77 @@ while (running)
             break;
 
         default:
-            Console.WriteLine("Lua chon khong hop le, vui long chon tu 0 den 7.");
+            Console.WriteLine("Lua chon khong hop le, vui long chon tu 0 den 9.");
             break;
     }
 }
 
 // ===== CÁC METHOD (LOCAL FUNCTIONS) =====
+
+static void RegisterNewCompany(CompanyRegistry registry)
+{
+    Console.Write("Ten doanh nghiep: ");
+    string name = (Console.ReadLine() ?? "").Trim();
+
+    Console.Write("Ma so thue: ");
+    string taxCode = (Console.ReadLine() ?? "").Trim();
+
+    // Hiển thị các phân khu hợp lệ từ Array string[] AllowedZones
+    Console.Write($"Dia chi (phai thuoc {string.Join(", ", CompanyRegistry.AllowedZones)}): ");
+    string address = (Console.ReadLine() ?? "").Trim();
+
+    if (!CompanyRegistry.IsValidZone(address))
+    {
+        Console.WriteLine("Dia chi khong nam trong phan khu hop le cua KCN!");
+        return;
+    }
+
+    Console.Write("Von dieu le (VND): ");
+    if (!decimal.TryParse(Console.ReadLine(), out decimal capital) || capital <= 0)
+    {
+        Console.WriteLine("Von dieu le khong hop le!");
+        return;
+    }
+
+    if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(taxCode))
+    {
+        Console.WriteLine("Ten va Ma so thue khong duoc de trong!");
+        return;
+    }
+
+    var newCompany = new Company(name, taxCode, address, capital, DateOnly.FromDateTime(DateTime.Today));
+
+    Console.Write("Nganh nghe (phan cach bang dau phay, VD: Dien tu, FDI): ");
+    string rawIndustries = Console.ReadLine() ?? "";
+    foreach (string item in rawIndustries.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    {
+        newCompany.AddIndustry(item);
+    }
+
+    // Dictionary.TryAdd bên trong sẽ chặn trùng MST
+    if (registry.TryRegister(newCompany))
+    {
+        Console.WriteLine($"Dang ky thanh cong doanh nghiep [{newCompany.Name}]!");
+    }
+    else
+    {
+        Console.WriteLine($"That bai: Ma so thue '{taxCode}' da ton tai trong he thong!");
+    }
+}
+
+static void PrintIndustryStats(CompanyRegistry registry)
+{
+    HashSet<string> allIndustries = registry.GetAllIndustries();
+    Console.WriteLine($"=== NGANH NGHE TRONG KCN ({allIndustries.Count} nganh duy nhat) ===");
+    Console.WriteLine($"Danh sach (HashSet): {string.Join(", ", allIndustries)}");
+
+    Console.WriteLine("\nSo luong doanh nghiep theo nganh (Dictionary):");
+    Dictionary<string, int> counts = registry.CountCompaniesByIndustry();
+    foreach (KeyValuePair<string, int> pair in counts)
+    {
+        Console.WriteLine($"- {pair.Key}: {pair.Value} doanh nghiep");
+    }
+}
 
 static string ClassifyScale(int employeeCount) => employeeCount switch
 {
@@ -175,16 +263,17 @@ static void PrintCompanyDetail(Company c)
     string inspection = c.LastInspectionAt.HasValue
         ? c.LastInspectionAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
         : "Chua kiem tra";
+    string industries = c.Industries.Count > 0 ? string.Join(", ", c.Industries) : "Chua phan loai";
 
     Console.WriteLine($"[{c.Name}] - {status} | Quy mo: {scale}");
     Console.WriteLine($"    ID: {c.Id}");
-    Console.WriteLine($"    MST: {c.TaxCode} | Nhan su: {c.ActiveEmployeeCount}/{c.EmployeeCount} (dang lam/tong)");
-    Console.WriteLine($"    Quy luong/thang: {c.TotalMonthlyPayroll:N0} VND | Von dieu le: {c.CharterCapital:N0} VND");
-    Console.WriteLine($"    Thanh lap: {c.EstablishedDate:dd/MM/yyyy} ({years} nam)");
+    Console.WriteLine($"    MST: {c.TaxCode} | Nganh nghe: {industries}");
+    Console.WriteLine($"    Nhan su: {c.ActiveEmployeeCount}/{c.EmployeeCount} (dang lam/tong) | Quy luong: {c.TotalMonthlyPayroll:N0} VND/thang");
+    Console.WriteLine($"    Von dieu le: {c.CharterCapital:N0} VND | Thanh lap: {c.EstablishedDate:dd/MM/yyyy} ({years} nam)");
     Console.WriteLine($"    Website: {website} | Thanh tra: {inspection}");
 }
 
-static void PrintCompanies(List<Company> list)
+static void PrintCompanies(IReadOnlyList<Company> list)
 {
     if (list.Count == 0)
     {
@@ -216,7 +305,6 @@ static void PrintEmployees(Company company)
     Console.WriteLine($"Tong quy luong dang hoat dong: {company.TotalMonthlyPayroll:N0} VND/thang");
 }
 
-// Hàm chỉ phụ thuộc vào interface IReportable — không cần biết đối tượng thật là Company hay Employee
 static void PrintCombinedReport(IEnumerable<IReportable> items)
 {
     Console.WriteLine("=== BAO CAO TONG HOP IOC KCN ===");
@@ -226,7 +314,7 @@ static void PrintCombinedReport(IEnumerable<IReportable> items)
     }
 }
 
-static List<Company> SearchByName(List<Company> list, string keyword)
+static List<Company> SearchByName(IReadOnlyList<Company> list, string keyword)
 {
     var result = new List<Company>();
     foreach (var c in list)
@@ -240,7 +328,7 @@ static List<Company> SearchByName(List<Company> list, string keyword)
     return result;
 }
 
-static List<Company> FilterByEmployees(List<Company> list, int minEmployees, bool onlyActive = true)
+static List<Company> FilterByEmployees(IReadOnlyList<Company> list, int minEmployees, bool onlyActive = true)
 {
     var result = new List<Company>();
     foreach (var c in list)
@@ -254,22 +342,7 @@ static List<Company> FilterByEmployees(List<Company> list, int minEmployees, boo
     return result;
 }
 
-static bool TryFindByTaxCode(List<Company> list, string taxCode, out Company? found)
-{
-    foreach (var c in list)
-    {
-        if (c.TaxCode.Equals(taxCode, StringComparison.Ordinal))
-        {
-            found = c;
-            return true;
-        }
-    }
-
-    found = null;
-    return false;
-}
-
-static (int ActiveCount, int TotalEmployees, decimal TotalCapital) GetSummary(List<Company> list)
+static (int ActiveCount, int TotalEmployees, decimal TotalCapital) GetSummary(IReadOnlyList<Company> list)
 {
     int activeCount = 0;
     int totalEmployees = 0;

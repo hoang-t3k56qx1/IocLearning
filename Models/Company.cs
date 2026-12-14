@@ -5,6 +5,9 @@ public class Company : BaseEntity, IReportable
 {
     private readonly List<Employee> _employees = [];
 
+    // HashSet<string>: tập hợp KHÔNG trùng lặp; StringComparer.OrdinalIgnoreCase giúp "FDI" và "fdi" được coi là giống nhau
+    private readonly HashSet<string> _industries = new(StringComparer.OrdinalIgnoreCase);
+
     public string TaxCode { get; }
     public DateOnly EstablishedDate { get; }
 
@@ -16,6 +19,7 @@ public class Company : BaseEntity, IReportable
     public bool IsActive { get; private set; }
 
     public IReadOnlyList<Employee> Employees => _employees;
+    public IReadOnlySet<string> Industries => _industries;
     public int EmployeeCount => _employees.Count;
 
     public int ActiveEmployeeCount
@@ -86,6 +90,17 @@ public class Company : BaseEntity, IReportable
 
         _employees.Add(employee);
         MarkUpdated();
+    }
+
+    // HashSet.Add trả về true nếu thêm mới thành công, trả về false nếu giá trị đã tồn tại
+    public bool AddIndustry(string industry)
+    {
+        if (string.IsNullOrWhiteSpace(industry))
+            throw new ArgumentException("Ten nganh nghe khong duoc de trong.", nameof(industry));
+
+        bool added = _industries.Add(industry.Trim());
+        if (added) MarkUpdated();
+        return added;
     }
 
     public void UpdateCharterCapital(decimal newCapital)

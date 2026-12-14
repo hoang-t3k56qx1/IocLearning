@@ -122,14 +122,26 @@
   3. **Khởi tạo trực tiếp `abstract class` (`new Employee(...)`) hoặc quên truyền `: base(...)`:** `abstract class` chỉ để kế thừa; khi lớp cha không có constructor rỗng, constructor lớp con **bắt buộc** gọi `: base(...)`. 
 
 ## Buổi 06 — `Array`, `List`, `Dictionary`, `HashSet`
-- **Ngày học:**
+- **Ngày học:** 14/12/2026
 - **Kiến thức cốt lõi:**
+  - **`Array` (`T[]`):** Kích thước cố định, nhẹ, truy cập theo index `O(1)` — phù hợp cho danh sách cố định như phân khu KCN (`AllowedZones = ["Lo A", "Lo B", "Lo C"]`).
+  - **`List<T>`:** Mảng động thay đổi kích thước, giữ thứ tự thêm vào; tìm kiếm tuần tự `O(n)`.
+  - **`Dictionary<TKey, TValue>`:** Lưu cặp key–value, tra cứu & kiểm tra tồn tại trong `O(1)`. Luôn ưu tiên **`TryGetValue(key, out var val)`** và **`TryAdd(key, val)`** để tránh exception.
+  - **`HashSet<T>`:** Tập hợp không trùng lặp, kiểm tra `.Contains()` trong `O(1)`, hỗ trợ gộp tập hợp bằng `.UnionWith(...)`; expose chỉ đọc bằng `IReadOnlySet<T>`.
+  - **`StringComparer.OrdinalIgnoreCase`:** Truyền vào constructor của `Dictionary` hoặc `HashSet` để key/giá trị dạng chuỗi tự động không phân biệt hoa/thường (`"FDI"` trùng `"fdi"`).
+  - **Ôn lại `out`:** Tham số đầu ra giúp hàm trả `bool` (thành công/thất bại) kèm dữ liệu lấy được (`TryGetByTaxCode(taxCode, out Company? company)`).
 - **So sánh với Flutter / Dart:**
+  - `List<T>` ↔ `List<T>`; `Dictionary<K, V>` ↔ `Map<K, V>`; `HashSet<T>` ↔ `Set<T>`.
+  - **Khác biệt lớn:** Truy cập `map[key]` trong Dart trả về `null` nếu thiếu key; trong C#, `dict[key]` sẽ **văng `KeyNotFoundException`** nếu thiếu key → bắt buộc dùng `TryGetValue`.
+  - Dart không có `out` parameter; C# dùng `TryXxx(..., out var result)` xuyên suốt chuẩn thư viện .NET.
 - **Áp dụng vào IOC/ERP:**
-- **3 điều rút ra / Vấn đề còn vướng:**
-  1. 
-  2. 
-  3. 
+  - Thêm `HashSet<string> _industries` vào `Models/Company.cs` (`IReadOnlySet<string> Industries`, `AddIndustry()`).
+  - Tạo `Services/CompanyRegistry.cs` kết hợp cả 4 cấu trúc: `string[] AllowedZones`, `List<Company>`, `Dictionary<string, Company>` (tra cứu MST `O(1)` + chống trùng bằng `TryAdd`), `HashSet<string>` (`GetAllIndustries`) và `Dictionary<string, int>` (`CountCompaniesByIndustry`).
+  - Nâng cấp `Program.cs` dùng `CompanyRegistry`, thêm menu mục 8 (đăng ký doanh nghiệp mới) và mục 9 (thống kê ngành nghề).
+- **3 điều rút ra / Lỗi dễ sai cho người mới:**
+  1. **Dùng `dict[key]` hoặc `dict.Add(key, val)` trực tiếp:** Rất dễ crash (`KeyNotFoundException` khi đọc key không có, `ArgumentException` khi thêm trùng key). Luôn dùng `TryGetValue` và `TryAdd`.
+  2. **Quên truyền `StringComparer.OrdinalIgnoreCase` cho `Dictionary`/`HashSet` kiểu `string`:** Mặc định C# phân biệt hoa/thường nên `"FDI"` và `"fdi"` sẽ bị coi là 2 phần tử khác nhau.
+  3. **Duyệt `List` để tìm theo `Id`/`TaxCode` khi dữ liệu lớn:** Tìm trong `List` tốn `O(n)`; với các trường tra cứu thường xuyên theo mã duy nhất, nên đánh chỉ mục thêm bằng `Dictionary` để đạt `O(1)`. 
 
 ## Buổi 07 — Generics, `IEnumerable`, LINQ
 - **Ngày học:**
