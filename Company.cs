@@ -1,3 +1,12 @@
-// Tạo kiểu dữ liệu nhanh bằng record (gần giống data class / freezed class bất biến)
-// hoặc dùng class thông thường với auto-property { get; set; }
-record Company(int Id, string Name, string TaxCode, string Address, int EmployeeCount);
+record Company(
+    Guid Id,
+    string Name,
+    string TaxCode,
+    string Address,
+    int EmployeeCount,
+    decimal CharterCapital,       // Tiền tệ/vốn -> luôn dùng decimal
+    DateOnly EstablishedDate,     // Chỉ ngày -> dùng DateOnly
+    string? Website,              // Nullable reference type
+    DateTime? LastInspectionAt,   // Nullable value type (UTC)
+    bool IsActive
+);

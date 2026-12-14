@@ -29,14 +29,26 @@
   3. **So sánh chuỗi & dữ liệu mẫu:** Nên ưu tiên `StringComparison.OrdinalIgnoreCase` thay vì `.ToLower()`, và đặt `Id` / `TaxCode` khác nhau cho từng doanh nghiệp trong dữ liệu mẫu.
 
 ## Buổi 02 — Biến, kiểu dữ liệu, nullable, `string`, `DateTime`
-- **Ngày học:**
+- **Ngày học:** 14/12/2026
 - **Kiến thức cốt lõi:**
+  - **Biến & kiểu dữ liệu:** `var` (suy luận kiểu compile-time), `const` (hằng compile-time), `readonly` (chỉ gán 1 lần lúc khởi tạo). Phân biệt **Value types** (`int`, `decimal`, `bool`, `DateTime`, `DateOnly`, `Guid`, `struct`, `enum` — copy giá trị) và **Reference types** (`string`, `class`, `record`, `List<T>` — copy tham chiếu).
+  - **`decimal`:** Kiểu số thập phân độ chính xác cao (hậu tố `m`, hỗ trợ dấu `_` phân cách như `50_000_000_000m`), dùng cho **tiền tệ, vốn điều lệ, doanh thu, thuế** để tránh sai số dấu phẩy động của `double`/`float`.
+  - **`Guid`:** Định danh duy nhất toàn cục (UUID), khởi tạo bằng `Guid.NewGuid()` — thường dùng làm khóa chính `Id` trong hệ thống Backend/ERP thay cho `int` tự tăng.
+  - **Nullable (`<Nullable>enable</Nullable>`):** Tách biệt **Nullable Value Type** (`DateTime?`, `int?` — có `.HasValue`, `.Value`) và **Nullable Reference Type** (`string?` — cảnh báo compile-time). Dùng `??`, `?.`, `string.IsNullOrWhiteSpace(...)` để xử lý an toàn.
+  - **`string` & format:** Bất biến (immutable), format trực tiếp trong interpolation như `{CharterCapital:N0}` (phân cách hàng nghìn), `{EstablishedDate:dd/MM/yyyy}`.
+  - **`DateOnly` vs `DateTime`:** `DateOnly` chỉ lưu ngày (không giờ/múi giờ), hợp cho ngày thành lập/ngày sinh/ngày hợp đồng; `DateTime` lưu cả ngày + giờ — **quy tắc Backend luôn lưu UTC** (`DateTime.UtcNow`, `DateTimeKind.Utc`) và chuyển `.ToLocalTime()` khi hiển thị.
 - **So sánh với Flutter / Dart:**
+  - Dart mọi kiểu đều là object; C# tách rõ Value type (stack/copy giá trị) và Reference type (heap/copy tham chiếu).
+  - Dart dùng `double` cho số thực; C# có thêm `decimal` chuyên dụng cho tài chính/ERP.
+  - Dart có `final` (runtime constant) tương đương `readonly` trong C#; C# cũng hỗ trợ **named arguments** (`Name: "..."`) giống Dart.
+  - Toán tử `?.`, `??`, `??=` giống hệt Dart; khác ở chỗ Nullable Value Type trong C# là `Nullable<T>` có `.HasValue`/`.Value`.
 - **Áp dụng vào IOC/ERP:**
+  - Mở rộng `record Company` trong `Company.cs` với `Guid Id`, `decimal CharterCapital`, `DateOnly EstablishedDate`, `string? Website`, `DateTime? LastInspectionAt`, `bool IsActive`.
+  - Khởi tạo 3 doanh nghiệp KCN trong `Program.cs`, tính số năm hoạt động, xử lý các trường nullable (`Website`, `LastInspectionAt`), format tiền tệ/ngày tháng và tính tổng vốn điều lệ của các doanh nghiệp đang hoạt động.
 - **3 điều rút ra / Vấn đề còn vướng:**
-  1. 
-  2. 
-  3. 
+  1. **Phân biệt `DateOnly` và `DateTime`:** Chỉ cần ngày (ngày thành lập, ngày sinh, ngày ký HĐ) thì dùng `DateOnly` để tránh lỗi lệch múi giờ; khi cần cả ngày + giờ (thời điểm thanh tra, `CreatedAt`, log sự kiện) thì dùng `DateTime` và luôn lưu theo **UTC** (`DateTime.UtcNow`).
+  2. **Khi nào dùng `decimal`:** Bất cứ dữ liệu nào liên quan đến **tiền tệ, vốn điều lệ, đơn giá, thuế, công nợ** đều bắt buộc dùng `decimal` (kèm hậu tố `m`) thay vì `double` để đảm bảo chính xác tuyệt đối, không bị sai số làm tròn.
+  3. **`Id` có thể dùng `Guid`:** Thay vì `int` tự tăng (dễ đoán số lượng bản ghi, khó gộp dữ liệu phân tán), Backend/ERP rất hay dùng `Guid` (`Guid.NewGuid()`) làm định danh duy nhất cho thực thể như `Company`.
 
 ## Buổi 03 — Điều kiện, vòng lặp, method, tham số và giá trị trả về
 - **Ngày học:**
