@@ -1,42 +1,49 @@
-﻿var companies = new List<Company>
-{
-    new(
-        Id: Guid.NewGuid(),
-        Name: "Cong ty TNHH ABC",
-        TaxCode: "0101234567",
-        Address: "Lo A1, KCN VSIP",
-        EmployeeCount: 120,
-        CharterCapital: 50_000_000_000m,
-        EstablishedDate: new DateOnly(2019, 3, 15),
-        Website: "https://abc.vn",
-        LastInspectionAt: DateTime.UtcNow.AddDays(-15),
-        IsActive: true
-    ),
-    new(
-        Id: Guid.NewGuid(),
-        Name: "Cong ty CP Dien tu XYZ",
-        TaxCode: "0107654321",
-        Address: "Lo B2, KCN VSIP",
-        EmployeeCount: 250,
-        CharterCapital: 120_500_000_000m,
-        EstablishedDate: new DateOnly(2022, 8, 1),
-        Website: null,
-        LastInspectionAt: null,
-        IsActive: true
-    ),
-    new(
-        Id: Guid.NewGuid(),
-        Name: "Cong ty TNHH Co khi MNP",
-        TaxCode: "0109988776",
-        Address: "Lo C3, KCN VSIP",
-        EmployeeCount: 45,
-        CharterCapital: 15_000_000_000m,
-        EstablishedDate: new DateOnly(2015, 11, 20),
-        Website: "https://mnp.com.vn",
-        LastInspectionAt: new DateTime(2025, 10, 1, 8, 30, 0, DateTimeKind.Utc),
-        IsActive: false
-    )
-};
+﻿using IocLearning.Models;
+
+// ===== KHỞI TẠO DỮ LIỆU MẪU =====
+var companyAbc = new Company(
+    name: "Cong ty TNHH ABC",
+    taxCode: "0101234567",
+    address: "Lo A1, KCN VSIP",
+    charterCapital: 50_000_000_000m,
+    establishedDate: new DateOnly(2019, 3, 15),
+    website: "https://abc.vn",
+    lastInspectionAt: DateTime.UtcNow.AddDays(-15),
+    isActive: true
+);
+companyAbc.AddEmployee(new Employee("Nguyen Van An", "Giam doc nha may", 35_000_000m, new DateOnly(2019, 4, 1)));
+companyAbc.AddEmployee(new Employee("Tran Thi Binh", "Truong phong QC", 22_000_000m, new DateOnly(2020, 6, 15)));
+
+var empResigned = new Employee("Le Minh Cuong", "Ky su van hanh", 16_000_000m, new DateOnly(2021, 2, 10));
+empResigned.Deactivate(); // Đánh dấu đã nghỉ việc
+companyAbc.AddEmployee(empResigned);
+
+var companyXyz = new Company(
+    name: "Cong ty CP Dien tu XYZ",
+    taxCode: "0107654321",
+    address: "Lo B2, KCN VSIP",
+    charterCapital: 120_500_000_000m,
+    establishedDate: new DateOnly(2022, 8, 1),
+    website: null,
+    lastInspectionAt: null,
+    isActive: true
+);
+companyXyz.AddEmployee(new Employee("Pham Quoc Dung", "Ky su SMT", 18_500_000m, new DateOnly(2022, 9, 1)));
+companyXyz.AddEmployee(new Employee("Hoang Thu Ha", "Ke toan truong", 25_000_000m, new DateOnly(2023, 1, 5)));
+companyXyz.AddEmployee(new Employee("Do Gia Huy", "Ky su tu dong hoa", 21_000_000m, new DateOnly(2024, 3, 20)));
+
+var companyMnp = new Company(
+    name: "Cong ty TNHH Co khi MNP",
+    taxCode: "0109988776",
+    address: "Lo C3, KCN VSIP",
+    charterCapital: 15_000_000_000m,
+    establishedDate: new DateOnly(2015, 11, 20),
+    website: "https://mnp.com.vn",
+    lastInspectionAt: new DateTime(2025, 10, 1, 8, 30, 0, DateTimeKind.Utc),
+    isActive: false
+);
+
+var companies = new List<Company> { companyAbc, companyXyz, companyMnp };
 
 // ===== VÒNG LẶP MENU CHÍNH =====
 bool running = true;
@@ -48,6 +55,7 @@ while (running)
     Console.WriteLine("3. Loc theo so nhan vien toi thieu");
     Console.WriteLine("4. Tim theo ma so thue (out)");
     Console.WriteLine("5. Thong ke KCN (Tuple)");
+    Console.WriteLine("6. Xem danh sach nhan su cua doanh nghiep");
     Console.WriteLine("0. Thoat");
     Console.Write("Chon chuc nang: ");
 
@@ -69,7 +77,6 @@ while (running)
 
         case "3":
             Console.Write("Nhap so nhan vien toi thieu: ");
-            // Dùng TryParse + out để không crash nếu nhập chữ
             if (int.TryParse(Console.ReadLine(), out int minEmployees) && minEmployees >= 0)
             {
                 var filtered = FilterByEmployees(companies, minEmployees, onlyActive: true);
@@ -95,12 +102,24 @@ while (running)
             break;
 
         case "5":
-            // Destructuring Tuple trả về từ hàm
             var (activeCount, totalEmployees, totalCapital) = GetSummary(companies);
             Console.WriteLine("=== THONG KE KCN ===");
             Console.WriteLine($"- Tong doanh nghiep: {companies.Count} (Dang hoat dong: {activeCount})");
-            Console.WriteLine($"- Tong nhan su (dang hoat dong): {totalEmployees:N0}");
+            Console.WriteLine($"- Tong nhan su dang lam viec: {totalEmployees:N0}");
             Console.WriteLine($"- Tong von dieu le (dang hoat dong): {totalCapital:N0} VND");
+            break;
+
+        case "6":
+            Console.Write("Nhap ma so thue de xem nhan su (VD: 0101234567): ");
+            string empTaxCode = (Console.ReadLine() ?? "").Trim();
+            if (TryFindByTaxCode(companies, empTaxCode, out Company? targetCompany) && targetCompany is not null)
+            {
+                PrintEmployees(targetCompany);
+            }
+            else
+            {
+                Console.WriteLine($"Khong tim thay doanh nghiep co MST: {empTaxCode}");
+            }
             break;
 
         case "0":
@@ -109,18 +128,17 @@ while (running)
             break;
 
         default:
-            Console.WriteLine("Lua chon khong hop le, vui long chon tu 0 den 5.");
+            Console.WriteLine("Lua chon khong hop le, vui long chon tu 0 den 6.");
             break;
     }
 }
 
 // ===== CÁC METHOD (LOCAL FUNCTIONS) =====
 
-// 1. switch expression phân loại quy mô doanh nghiệp
 static string ClassifyScale(int employeeCount) => employeeCount switch
 {
-    < 50 => "Nho",
-    < 200 => "Vua",
+    < 3 => "Nho",
+    < 10 => "Vua",
     _ => "Lon"
 };
 
@@ -138,7 +156,7 @@ static int CalculateYearsActive(DateOnly establishedDate)
 static void PrintCompanyDetail(Company c)
 {
     string status = c.IsActive ? "Dang hoat dong" : "Tam ngung";
-    string scale = ClassifyScale(c.EmployeeCount);
+    string scale = ClassifyScale(c.ActiveEmployeeCount);
     int years = CalculateYearsActive(c.EstablishedDate);
     string website = c.Website ?? "Chua cap nhat";
     string inspection = c.LastInspectionAt.HasValue
@@ -147,8 +165,8 @@ static void PrintCompanyDetail(Company c)
 
     Console.WriteLine($"[{c.Name}] - {status} | Quy mo: {scale}");
     Console.WriteLine($"    ID: {c.Id}");
-    Console.WriteLine($"    MST: {c.TaxCode} | Nhan su: {c.EmployeeCount}");
-    Console.WriteLine($"    Von dieu le: {c.CharterCapital:N0} VND");
+    Console.WriteLine($"    MST: {c.TaxCode} | Nhan su: {c.ActiveEmployeeCount}/{c.EmployeeCount} (dang lam/tong)");
+    Console.WriteLine($"    Quy luong/thang: {c.TotalMonthlyPayroll:N0} VND | Von dieu le: {c.CharterCapital:N0} VND");
     Console.WriteLine($"    Thanh lap: {c.EstablishedDate:dd/MM/yyyy} ({years} nam)");
     Console.WriteLine($"    Website: {website} | Thanh tra: {inspection}");
 }
@@ -167,6 +185,24 @@ static void PrintCompanies(List<Company> list)
     }
 }
 
+static void PrintEmployees(Company company)
+{
+    Console.WriteLine($"=== NHAN SU: {company.Name} (MST: {company.TaxCode}) ===");
+    if (company.Employees.Count == 0)
+    {
+        Console.WriteLine("Chua co nhan su nao.");
+        return;
+    }
+
+    foreach (var emp in company.Employees)
+    {
+        string empStatus = emp.IsActive ? "Dang lam" : "Da nghi";
+        Console.WriteLine($"- {emp.FullName} | {emp.Position} | Luong: {emp.Salary:N0} VND | Vao lam: {emp.JoinedDate:dd/MM/yyyy} ({empStatus})");
+    }
+
+    Console.WriteLine($"Tong quy luong dang hoat dong: {company.TotalMonthlyPayroll:N0} VND/thang");
+}
+
 static List<Company> SearchByName(List<Company> list, string keyword)
 {
     var result = new List<Company>();
@@ -181,14 +217,13 @@ static List<Company> SearchByName(List<Company> list, string keyword)
     return result;
 }
 
-// 2. Default parameter: onlyActive mặc định là true
 static List<Company> FilterByEmployees(List<Company> list, int minEmployees, bool onlyActive = true)
 {
     var result = new List<Company>();
     foreach (var c in list)
     {
         if (onlyActive && !c.IsActive) continue;
-        if (c.EmployeeCount >= minEmployees)
+        if (c.ActiveEmployeeCount >= minEmployees)
         {
             result.Add(c);
         }
@@ -196,7 +231,6 @@ static List<Company> FilterByEmployees(List<Company> list, int minEmployees, boo
     return result;
 }
 
-// 3. Tham số out: trả về true/false + dữ liệu tìm được qua biến out
 static bool TryFindByTaxCode(List<Company> list, string taxCode, out Company? found)
 {
     foreach (var c in list)
@@ -212,7 +246,6 @@ static bool TryFindByTaxCode(List<Company> list, string taxCode, out Company? fo
     return false;
 }
 
-// 4. Trả về nhiều giá trị bằng Tuple
 static (int ActiveCount, int TotalEmployees, decimal TotalCapital) GetSummary(List<Company> list)
 {
     int activeCount = 0;
@@ -223,7 +256,7 @@ static (int ActiveCount, int TotalEmployees, decimal TotalCapital) GetSummary(Li
     {
         if (!c.IsActive) continue;
         activeCount++;
-        totalEmployees += c.EmployeeCount;
+        totalEmployees += c.ActiveEmployeeCount;
         totalCapital += c.CharterCapital;
     }
 

@@ -75,14 +75,29 @@
      - Ngoài ra, nếu quên `static` trên local function trong `Program.cs`, hàm có thể vô tình dùng nhầm biến toàn cục `companies` thay vì tham số `list` truyền vào.
 
 ## Buổi 04 — Class, object, property, constructor, access modifier
-- **Ngày học:**
+- **Ngày học:** 14/12/2026
 - **Kiến thức cốt lõi:**
+  - **`class` vs `record`:** `record` dùng cho DTO / dữ liệu bất biến (so sánh theo giá trị); `class` dùng cho Domain Entity có vòng đời và thay đổi trạng thái qua method nghiệp vụ (`Company`, `Employee`).
+  - **4 kiểu Property hay gặp:**
+    - `{ get; set; }`: đọc/ghi tự do từ bên ngoài.
+    - `{ get; private set; }`: bên ngoài chỉ đọc, chỉ code bên trong class mới sửa được → ép mọi thay đổi phải đi qua method nghiệp vụ có validation (ví dụ `UpdateSalary`, `UpdateCharterCapital`).
+    - `{ get; }`: chỉ gán được trong constructor (bất biến).
+    - `{ get; init; }`: chỉ gán lúc khởi tạo object (`new { ... }`), sau đó không sửa được.
+    - **Computed property:** `public int EmployeeCount => _employees.Count;` tự tính theo dữ liệu thật.
+  - **Access Modifiers:** `public` (mọi nơi), `private` (chỉ trong class, quy ước đặt tên `_camelCase`), `protected` (trong class và class con), `internal` (trong cùng project — mặc định của `class` nếu không ghi).
+  - **Namespace & cấu trúc thư mục:** Dùng file-scoped namespace `namespace IocLearning.Models;` cho các file trong `Models/`, và `using IocLearning.Models;` ở `Program.cs`.
+  - **Đóng gói collection:** Giữ `private readonly List<Employee> _employees = [];` bên trong và chỉ expose `public IReadOnlyList<Employee> Employees => _employees;` để bên ngoài không thể gọi `.Clear()` hay `.Add()` bỏ qua rule nghiệp vụ.
 - **So sánh với Flutter / Dart:**
+  - Dart cần 2 dòng (`double _salary; double get salary => _salary;`), C# gói gọn thành 1 dòng auto-property `public decimal Salary { get; private set; }`.
+  - `{ get; }` tương đương `final` trong Dart; computed property `=>` tương đương `getter` trong Dart.
+  - Dart chỉ có `public` và `_private` (cấp file); C# phân rõ 4 mức `public`, `private`, `protected`, `internal`.
 - **Áp dụng vào IOC/ERP:**
-- **3 điều rút ra / Vấn đề còn vướng:**
-  1. 
-  2. 
-  3. 
+  - Chuyển `Company` từ `record` sang `class` trong `Models/Company.cs` và tạo `Models/Employee.cs` có validation ngay trong constructor (`ArgumentException`, `ArgumentOutOfRangeException`).
+  - Gắn quan hệ `Company` quản lý danh sách `Employee` qua `AddEmployee()`, tự tính `ActiveEmployeeCount` và `TotalMonthlyPayroll`; bổ sung menu mục 6 xem danh sách nhân sự theo MST trong `Program.cs`.
+- **3 điều rút ra / Lỗi dễ sai cho người mới:**
+  1. **Quên dùng `{ get; private set; }` mà để `{ get; set; }` cho mọi property:** Khiến bên ngoài có thể gán dữ liệu sai nghiệp vụ (ví dụ `emp.Salary = -100` hoặc `company.CharterCapital = 0`) mà không đi qua validation.
+  2. **Expose trực tiếp `public List<Employee> Employees`:** Bên ngoài sẽ gọi được `company.Employees.Add(...)` hoặc `.Clear()` vượt mặt kiểm tra trong `AddEmployee()`. Luôn giữ `private readonly List<T>` và expose `IReadOnlyList<T>`.
+  3. **Quên `public` trước `class` hoặc quên `using` khi tách thư mục `Models/`:** Không ghi `public` thì class mặc định là `internal`; tách vào `namespace IocLearning.Models;` thì file khác cần `using IocLearning.Models;` (và nhớ xóa file `Company.cs` cũ ở thư mục gốc để tránh trùng tên kiểu). 
 
 ## Buổi 05 — OOP: encapsulation, inheritance, polymorphism, interface
 - **Ngày học:**
