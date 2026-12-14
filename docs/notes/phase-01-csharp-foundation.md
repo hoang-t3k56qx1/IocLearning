@@ -165,14 +165,25 @@
   3. **Gọi `.ToList()` quá sớm giữa chuỗi LINQ:** Nếu `.ToList()` trước `.Where()`/`.Take()` sẽ cấp phát nhiều danh sách trung gian không cần thiết (và khi sang EF Core sẽ kéo toàn bộ bảng SQL về RAM rồi mới lọc!). Luôn lọc & phân trang xong mới `.ToList()`. 
 
 ## Buổi 08 — Exception, file, JSON serialization
-- **Ngày học:**
+- **Ngày học:** 14/12/2026
 - **Kiến thức cốt lõi:**
+  - **Exception Handling (`try / catch / finally`):** Bắt ngoại lệ từ **cụ thể nhất → tổng quát nhất** (`StorageException` → `ArgumentException` → `InvalidOperationException` → `Exception`). Tạo Custom Exception (`StorageException`) để tách lỗi kỹ thuật (file/JSON) khỏi lỗi nghiệp vụ. Khi ném lại lỗi trong `catch`, luôn dùng `throw;` (không dùng `throw ex;`).
+  - **Thao tác File (`System.IO`):** Dùng `Path.Combine(...)` thay vì nối chuỗi đường dẫn để chạy chuẩn đa nền tảng; dùng `Directory.CreateDirectory(...)`, `File.Exists(...)`, `File.WriteAllText(...)`, `File.ReadAllText(...)`.
+  - **JSON Serialization (`System.Text.Json`):**
+    - Có sẵn trong .NET, không cần cài package ngoài hay chạy codegen.
+    - Tái sử dụng `static readonly JsonSerializerOptions` (`WriteIndented = true`, `PropertyNamingPolicy = JsonNamingPolicy.CamelCase`, `PropertyNameCaseInsensitive = true`).
+  - **Bản chất DTO (Data Transfer Object):** Đối tượng chứa dữ liệu thuần (thường viết bằng `record`) dùng ở ranh giới bên ngoài (API Request/Response, JSON, File) để **tránh lộ trực tiếp Domain Entity** — giúp chỉ lấy đúng trường cần thiết (bảo mật, chống Over-posting), tách rời API/JSON khỏi cấu trúc DB, và gom dữ liệu linh hoạt.
 - **So sánh với Flutter / Dart:**
+  - C# `catch (JsonException ex)` ↔ Dart `on FormatException catch (e)`.
+  - `JsonSerializer.Serialize` / `Deserialize<T>` ↔ `jsonEncode` / `jsonDecode` + `fromJson` (C# tự map thẳng không cần `build_runner`).
+  - `JsonNamingPolicy.CamelCase` giúp Backend C# (`PascalCase`) xuất JSON `"taxCode"`, `"charterCapital"` khớp chuẩn với model Dart/Flutter.
 - **Áp dụng vào IOC/ERP:**
-- **3 điều rút ra / Vấn đề còn vướng:**
-  1. 
-  2. 
-  3. 
+  - Tạo `Storage/CompanyJsonStore.cs` chứa `StorageException`, DTO `CompanyDto` / `EmployeeDto` (hỗ trợ cả `FullTimeEmployee` và `ContractEmployee`), và `SaveToFile` / `LoadFromFile`.
+  - Thêm `ReplaceAll(...)` vào `Services/CompanyRegistry.cs`; nâng cấp `Program.cs` tự nạp `data/companies.json` khi khởi động, bọc menu bằng `try / catch` tập trung, và thêm mục 12 (lưu JSON) & 13 (tải lại JSON).
+- **3 điều rút ra / Lỗi dễ sai cho người mới:**
+  1. **Tạo `new JsonSerializerOptions()` bên trong mỗi lần gọi Serialize/Deserialize:** Gây tốn CPU/RAM do phải dựng lại metadata cache mỗi lần. Luôn khai báo `static readonly JsonSerializerOptions` dùng chung.
+  2. **Dùng `throw ex;` thay vì `throw;` trong khối `catch`:** `throw ex;` làm reset stack trace, mất dấu dòng code gốc gây lỗi khi debug production.
+  3. **Serialize trực tiếp Entity có `{ get; private set; }` / `abstract class`:** Dễ lỗi khi deserialize lại hoặc làm lộ trường nhạy cảm. Nên map Entity ↔ DTO (`record`) ở lớp Storage/API. 
 
 ## Buổi 09 — `async`/`await`, `Task`, `CancellationToken`
 - **Ngày học:**

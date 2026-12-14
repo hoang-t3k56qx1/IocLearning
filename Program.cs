@@ -1,59 +1,32 @@
 ﻿using IocLearning.Models;
 using IocLearning.Services;
+using IocLearning.Storage;
 
-// ===== KHỞI TẠO KHO DỮ LIỆU KCN (CompanyRegistry) =====
+// Path.Combine: nối đường dẫn chuẩn đa nền tảng (macOS / Linux / Windows)
+string dataFilePath = Path.Combine(Directory.GetCurrentDirectory(), "data", "companies.json");
+
 var registry = new CompanyRegistry();
 
-var companyAbc = new Company(
-    name: "Cong ty TNHH ABC",
-    taxCode: "0101234567",
-    address: "Lo A1, KCN VSIP",
-    charterCapital: 50_000_000_000m,
-    establishedDate: new DateOnly(2019, 3, 15),
-    website: "https://abc.vn",
-    lastInspectionAt: DateTime.UtcNow.AddDays(-15),
-    isActive: true
-);
-companyAbc.AddEmployee(new FullTimeEmployee("Nguyen Van An", "Giam doc nha may", baseSalary: 35_000_000m, allowance: 5_000_000m, new DateOnly(2019, 4, 1)));
-companyAbc.AddEmployee(new ContractEmployee("Tran Thi Binh", "Chuyen gia QC", hourlyRate: 250_000m, hoursWorked: 96, new DateOnly(2024, 6, 15)));
-var empResigned = new FullTimeEmployee("Le Minh Cuong", "Ky su van hanh", baseSalary: 16_000_000m, allowance: 1_500_000m, new DateOnly(2021, 2, 10));
-empResigned.Deactivate();
-companyAbc.AddEmployee(empResigned);
-companyAbc.AddIndustry("San xuat");
-companyAbc.AddIndustry("FDI");
-
-var companyXyz = new Company(
-    name: "Cong ty CP Dien tu XYZ",
-    taxCode: "0107654321",
-    address: "Lo B2, KCN VSIP",
-    charterCapital: 120_500_000_000m,
-    establishedDate: new DateOnly(2022, 8, 1),
-    website: null,
-    lastInspectionAt: null,
-    isActive: true
-);
-companyXyz.AddEmployee(new FullTimeEmployee("Pham Quoc Dung", "Ky su SMT", baseSalary: 18_500_000m, allowance: 2_000_000m, new DateOnly(2022, 9, 1)));
-companyXyz.AddEmployee(new FullTimeEmployee("Hoang Thu Ha", "Ke toan truong", baseSalary: 25_000_000m, allowance: 3_000_000m, new DateOnly(2023, 1, 5)));
-companyXyz.AddEmployee(new ContractEmployee("Do Gia Huy", "Ky su tu dong hoa", hourlyRate: 300_000m, hoursWorked: 80, new DateOnly(2024, 3, 20)));
-companyXyz.AddIndustry("Dien tu");
-companyXyz.AddIndustry("FDI");
-
-var companyMnp = new Company(
-    name: "Cong ty TNHH Co khi MNP",
-    taxCode: "0109988776",
-    address: "Lo C3, KCN VSIP",
-    charterCapital: 15_000_000_000m,
-    establishedDate: new DateOnly(2015, 11, 20),
-    website: "https://mnp.com.vn",
-    lastInspectionAt: new DateTime(2025, 10, 1, 8, 30, 0, DateTimeKind.Utc),
-    isActive: false
-);
-companyMnp.AddIndustry("Co khi");
-companyMnp.AddIndustry("San xuat");
-
-registry.TryRegister(companyAbc);
-registry.TryRegister(companyXyz);
-registry.TryRegister(companyMnp);
+// ===== NẠP DỮ LIỆU KHI KHỞI ĐỘNG =====
+if (File.Exists(dataFilePath))
+{
+    try
+    {
+        var loaded = CompanyJsonStore.LoadFromFile(dataFilePath);
+        registry.ReplaceAll(loaded);
+        Console.WriteLine($"Da nap {loaded.Count} doanh nghiep tu file: {dataFilePath}");
+    }
+    catch (StorageException ex)
+    {
+        Console.WriteLine($"[Canh bao] Khong the doc file JSON ({ex.Message}). Chuyen sang du lieu mau.");
+        SeedSampleData(registry);
+    }
+}
+else
+{
+    SeedSampleData(registry);
+    Console.WriteLine("Chua co file JSON -> da khoi tao du lieu mau (chon muc 12 de luu ra file).");
+}
 
 // ===== VÒNG LẶP MENU CHÍNH =====
 bool running = true;
@@ -71,107 +44,201 @@ while (running)
     Console.WriteLine("9. Thong ke nganh nghe KCN (LINQ GroupBy)");
     Console.WriteLine("10. Loc nang cao & phan trang (LINQ + Generics PagedResult<T>)");
     Console.WriteLine("11. Top 3 nhan su thu nhap cao nhat KCN (LINQ SelectMany)");
+    Console.WriteLine("12. Luu du lieu ra file JSON");
+    Console.WriteLine("13. Tai lai du lieu tu file JSON");
     Console.WriteLine("0. Thoat");
     Console.Write("Chon chuc nang: ");
 
     string choice = (Console.ReadLine() ?? "").Trim();
     Console.WriteLine();
 
-    switch (choice)
+    // Bắt ngoại lệ tập trung từ cụ thể -> tổng quát để app không bị crash đột ngột
+    try
     {
-        case "1":
-            PrintCompanies(registry.Companies);
-            break;
+        switch (choice)
+        {
+            case "1":
+                PrintCompanies(registry.Companies);
+                break;
 
-        case "2":
-            Console.Write("Nhap ten can tim: ");
-            string keyword = (Console.ReadLine() ?? "").Trim();
-            var matched = registry.Search(keyword: keyword, page: 1, pageSize: 50);
-            PrintCompanies(matched.Items);
-            break;
+            case "2":
+                Console.Write("Nhap ten can tim: ");
+                string keyword = (Console.ReadLine() ?? "").Trim();
+                var matched = registry.Search(keyword: keyword, page: 1, pageSize: 50);
+                PrintCompanies(matched.Items);
+                break;
 
-        case "3":
-            Console.Write("Nhap so nhan vien toi thieu: ");
-            if (int.TryParse(Console.ReadLine(), out int minEmployees) && minEmployees >= 0)
-            {
-                var filtered = FilterByEmployees(registry.Companies, minEmployees, onlyActive: true);
-                PrintCompanies(filtered);
-            }
-            else
-            {
-                Console.WriteLine("Gia tri khong hop le! Vui long nhap so nguyen >= 0.");
-            }
-            break;
+            case "3":
+                Console.Write("Nhap so nhan vien toi thieu: ");
+                if (int.TryParse(Console.ReadLine(), out int minEmployees) && minEmployees >= 0)
+                {
+                    var filtered = FilterByEmployees(registry.Companies, minEmployees, onlyActive: true);
+                    PrintCompanies(filtered);
+                }
+                else
+                {
+                    Console.WriteLine("Gia tri khong hop le! Vui long nhap so nguyen >= 0.");
+                }
+                break;
 
-        case "4":
-            Console.Write("Nhap ma so thue (VD: 0107654321): ");
-            string taxCode = (Console.ReadLine() ?? "").Trim();
-            if (registry.TryGetByTaxCode(taxCode, out Company? found) && found is not null)
-            {
-                PrintCompanyDetail(found);
-            }
-            else
-            {
-                Console.WriteLine($"Khong tim thay doanh nghiep co MST: {taxCode}");
-            }
-            break;
+            case "4":
+                Console.Write("Nhap ma so thue (VD: 0107654321): ");
+                string taxCode = (Console.ReadLine() ?? "").Trim();
+                if (registry.TryGetByTaxCode(taxCode, out Company? found) && found is not null)
+                {
+                    PrintCompanyDetail(found);
+                }
+                else
+                {
+                    Console.WriteLine($"Khong tim thay doanh nghiep co MST: {taxCode}");
+                }
+                break;
 
-        case "5":
-            var (activeCount, totalEmployees, totalCapital) = GetSummary(registry.Companies);
-            Console.WriteLine("=== THONG KE KCN ===");
-            Console.WriteLine($"- Tong doanh nghiep: {registry.Companies.Count} (Dang hoat dong: {activeCount})");
-            Console.WriteLine($"- Tong nhan su dang lam viec: {totalEmployees:N0}");
-            Console.WriteLine($"- Tong von dieu le (dang hoat dong): {totalCapital:N0} VND");
-            break;
+            case "5":
+                var (activeCount, totalEmployees, totalCapital) = GetSummary(registry.Companies);
+                Console.WriteLine("=== THONG KE KCN ===");
+                Console.WriteLine($"- Tong doanh nghiep: {registry.Companies.Count} (Dang hoat dong: {activeCount})");
+                Console.WriteLine($"- Tong nhan su dang lam viec: {totalEmployees:N0}");
+                Console.WriteLine($"- Tong von dieu le (dang hoat dong): {totalCapital:N0} VND");
+                break;
 
-        case "6":
-            Console.Write("Nhap ma so thue de xem nhan su (VD: 0101234567): ");
-            string empTaxCode = (Console.ReadLine() ?? "").Trim();
-            if (registry.TryGetByTaxCode(empTaxCode, out Company? targetCompany) && targetCompany is not null)
-            {
-                PrintEmployees(targetCompany);
-            }
-            else
-            {
-                Console.WriteLine($"Khong tim thay doanh nghiep co MST: {empTaxCode}");
-            }
-            break;
+            case "6":
+                Console.Write("Nhap ma so thue de xem nhan su (VD: 0101234567): ");
+                string empTaxCode = (Console.ReadLine() ?? "").Trim();
+                if (registry.TryGetByTaxCode(empTaxCode, out Company? targetCompany) && targetCompany is not null)
+                {
+                    PrintEmployees(targetCompany);
+                }
+                else
+                {
+                    Console.WriteLine($"Khong tim thay doanh nghiep co MST: {empTaxCode}");
+                }
+                break;
 
-        case "7":
-            // LINQ SelectMany + Concat để tạo danh sách IReportable gọn gàng
-            IEnumerable<IReportable> reportItems = registry.Companies
-                .SelectMany(c => new IReportable[] { c }.Concat(c.Employees));
-            PrintCombinedReport(reportItems);
-            break;
+            case "7":
+                IEnumerable<IReportable> reportItems = registry.Companies
+                    .SelectMany(c => new IReportable[] { c }.Concat(c.Employees));
+                PrintCombinedReport(reportItems);
+                break;
 
-        case "8":
-            RegisterNewCompany(registry);
-            break;
+            case "8":
+                RegisterNewCompany(registry);
+                break;
 
-        case "9":
-            PrintIndustryStats(registry);
-            break;
+            case "9":
+                PrintIndustryStats(registry);
+                break;
 
-        case "10":
-            RunAdvancedSearch(registry);
-            break;
+            case "10":
+                RunAdvancedSearch(registry);
+                break;
 
-        case "11":
-            PrintTopPaidEmployees(registry);
-            break;
+            case "11":
+                PrintTopPaidEmployees(registry);
+                break;
 
-        case "0":
-            running = false;
-            Console.WriteLine("Tam biet!");
-            break;
+            case "12":
+                CompanyJsonStore.SaveToFile(dataFilePath, registry.Companies);
+                Console.WriteLine($"Da luu {registry.Companies.Count} doanh nghiep ra file: {dataFilePath}");
+                break;
 
-        default:
-            Console.WriteLine("Lua chon khong hop le, vui long chon tu 0 den 11.");
-            break;
+            case "13":
+                if (!File.Exists(dataFilePath))
+                {
+                    Console.WriteLine($"Chua co file JSON tai: {dataFilePath}. Hay chon muc 12 de luu truoc.");
+                }
+                else
+                {
+                    var reloaded = CompanyJsonStore.LoadFromFile(dataFilePath);
+                    registry.ReplaceAll(reloaded);
+                    Console.WriteLine($"Da tai lai {reloaded.Count} doanh nghiep tu file JSON.");
+                }
+                break;
+
+            case "0":
+                running = false;
+                Console.WriteLine("Tam biet!");
+                break;
+
+            default:
+                Console.WriteLine("Lua chon khong hop le, vui long chon tu 0 den 13.");
+                break;
+        }
+    }
+    catch (StorageException ex)
+    {
+        Console.WriteLine($"[Loi luu tru JSON] {ex.Message}");
+    }
+    catch (ArgumentException ex)
+    {
+        Console.WriteLine($"[Loi du lieu dau vao] {ex.Message}");
+    }
+    catch (InvalidOperationException ex)
+    {
+        Console.WriteLine($"[Loi nghiep vu] {ex.Message}");
+    }
+    catch (Exception ex)
+    {
+        // Catch tổng quát luôn đặt cuối cùng
+        Console.WriteLine($"[Loi khong mong muon] {ex.Message}");
     }
 }
 
 // ===== CÁC METHOD (LOCAL FUNCTIONS) =====
+
+static void SeedSampleData(CompanyRegistry registry)
+{
+    var companyAbc = new Company(
+        name: "Cong ty TNHH ABC",
+        taxCode: "0101234567",
+        address: "Lo A1, KCN VSIP",
+        charterCapital: 50_000_000_000m,
+        establishedDate: new DateOnly(2019, 3, 15),
+        website: "https://abc.vn",
+        lastInspectionAt: DateTime.UtcNow.AddDays(-15),
+        isActive: true
+    );
+    companyAbc.AddEmployee(new FullTimeEmployee("Nguyen Van An", "Giam doc nha may", baseSalary: 35_000_000m, allowance: 5_000_000m, new DateOnly(2019, 4, 1)));
+    companyAbc.AddEmployee(new ContractEmployee("Tran Thi Binh", "Chuyen gia QC", hourlyRate: 250_000m, hoursWorked: 96, new DateOnly(2024, 6, 15)));
+    var empResigned = new FullTimeEmployee("Le Minh Cuong", "Ky su van hanh", baseSalary: 16_000_000m, allowance: 1_500_000m, new DateOnly(2021, 2, 10));
+    empResigned.Deactivate();
+    companyAbc.AddEmployee(empResigned);
+    companyAbc.AddIndustry("San xuat");
+    companyAbc.AddIndustry("FDI");
+
+    var companyXyz = new Company(
+        name: "Cong ty CP Dien tu XYZ",
+        taxCode: "0107654321",
+        address: "Lo B2, KCN VSIP",
+        charterCapital: 120_500_000_000m,
+        establishedDate: new DateOnly(2022, 8, 1),
+        website: null,
+        lastInspectionAt: null,
+        isActive: true
+    );
+    companyXyz.AddEmployee(new FullTimeEmployee("Pham Quoc Dung", "Ky su SMT", baseSalary: 18_500_000m, allowance: 2_000_000m, new DateOnly(2022, 9, 1)));
+    companyXyz.AddEmployee(new FullTimeEmployee("Hoang Thu Ha", "Ke toan truong", baseSalary: 25_000_000m, allowance: 3_000_000m, new DateOnly(2023, 1, 5)));
+    companyXyz.AddEmployee(new ContractEmployee("Do Gia Huy", "Ky su tu dong hoa", hourlyRate: 300_000m, hoursWorked: 80, new DateOnly(2024, 3, 20)));
+    companyXyz.AddIndustry("Dien tu");
+    companyXyz.AddIndustry("FDI");
+
+    var companyMnp = new Company(
+        name: "Cong ty TNHH Co khi MNP",
+        taxCode: "0109988776",
+        address: "Lo C3, KCN VSIP",
+        charterCapital: 15_000_000_000m,
+        establishedDate: new DateOnly(2015, 11, 20),
+        website: "https://mnp.com.vn",
+        lastInspectionAt: new DateTime(2025, 10, 1, 8, 30, 0, DateTimeKind.Utc),
+        isActive: false
+    );
+    companyMnp.AddIndustry("Co khi");
+    companyMnp.AddIndustry("San xuat");
+
+    registry.TryRegister(companyAbc);
+    registry.TryRegister(companyXyz);
+    registry.TryRegister(companyMnp);
+}
 
 static void RunAdvancedSearch(CompanyRegistry registry)
 {
@@ -194,7 +261,6 @@ static void RunAdvancedSearch(CompanyRegistry registry)
     Console.Write("So dong/trang (mac dinh 2): ");
     int pageSize = int.TryParse(Console.ReadLine(), out int ps) ? ps : 2;
 
-    // Trả về PagedResult<Company>
     PagedResult<Company> result = registry.Search(keyword, industry, minCapital, onlyActive, page, pageSize);
 
     Console.WriteLine($"\n=== KET QUA LOC (Trang {result.Page}/{Math.Max(1, result.TotalPages)} | Tong: {result.TotalCount}) ===");
@@ -244,12 +310,6 @@ static void RegisterNewCompany(CompanyRegistry registry)
         return;
     }
 
-    if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(taxCode))
-    {
-        Console.WriteLine("Ten va Ma so thue khong duoc de trong!");
-        return;
-    }
-
     var newCompany = new Company(name, taxCode, address, capital, DateOnly.FromDateTime(DateTime.Today));
 
     Console.Write("Nganh nghe (phan cach bang dau phay, VD: Dien tu, FDI): ");
@@ -276,7 +336,6 @@ static void PrintIndustryStats(CompanyRegistry registry)
     Console.WriteLine($"Danh sach (HashSet): {string.Join(", ", allIndustries)}");
 
     Console.WriteLine("\nSo luong doanh nghiep theo nganh (LINQ GroupBy):");
-    // Sắp xếp ngành có nhiều doanh nghiệp nhất lên đầu bằng LINQ OrderByDescending
     foreach (var pair in registry.CountCompaniesByIndustry().OrderByDescending(x => x.Value))
     {
         Console.WriteLine($"- {pair.Key}: {pair.Value} doanh nghiep");
@@ -361,7 +420,6 @@ static void PrintCombinedReport(IEnumerable<IReportable> items)
     }
 }
 
-// LINQ thay cho vòng lặp foreach thủ công ở các buổi trước
 static List<Company> FilterByEmployees(IReadOnlyList<Company> list, int minEmployees, bool onlyActive = true) =>
     list.Where(c => (!onlyActive || c.IsActive) && c.ActiveEmployeeCount >= minEmployees)
         .OrderByDescending(c => c.ActiveEmployeeCount)

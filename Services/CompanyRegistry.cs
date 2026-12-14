@@ -26,6 +26,18 @@ public class CompanyRegistry
         return true;
     }
 
+    // Dùng khi nạp lại toàn bộ danh sách từ file JSON
+    public void ReplaceAll(IEnumerable<Company> companies)
+    {
+        _companies.Clear();
+        _companiesByTaxCode.Clear();
+
+        foreach (var company in companies)
+        {
+            TryRegister(company);
+        }
+    }
+
     public bool TryGetByTaxCode(string taxCode, out Company? company)
     {
         if (string.IsNullOrWhiteSpace(taxCode))
