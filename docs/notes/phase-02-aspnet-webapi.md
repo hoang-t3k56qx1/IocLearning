@@ -6,14 +6,30 @@
 ---
 
 ## Buổi 11 — HTTP, REST, request/response, status code
-- **Ngày học:**
+- **Ngày học:** 14/12/2026
 - **Kiến thức cốt lõi:**
+  - **Cấu trúc HTTP Request & Response:**
+    - Request gồm: Request Line (`Method + Path + HTTP Version`), Headers (`Authorization`, `Content-Type`, `Accept`, `X-Correlation-Id`), và Body (chỉ dùng cho `POST`/`PUT`/`PATCH`, không dùng cho `GET`).
+    - Response gồm: Status Line (`HTTP/1.1 201 Created`), Headers (`Content-Type`, `Location`, `Cache-Control`), và Body (JSON hoặc rỗng với `204 No Content`).
+  - **RESTful Design Principles:**
+    - Thiết kế xoay quanh **Resource** (danh từ số nhiều: `/api/v1/companies`), không dùng động từ (`/getCompanies`, `/createCompany`).
+    - Phân biệt **Safe** (`GET` không làm thay đổi trạng thái server) và **Idempotent** (`GET`, `PUT`, `DELETE` gọi 1 lần hay N lần đều cho trạng thái đích giống nhau; `POST` thì không idempotent nên tạo trùng nếu retry không có idempotency key).
+    - **Stateless:** Mỗi HTTP request phải tự mang đủ thông tin (token, query, body) để server xử lý độc lập, không lưu trạng thái phiên trên RAM server.
+  - **Chuẩn hóa HTTP Status Code:**
+    - `2xx`: `200 OK` (đọc/cập nhật có body), `201 Created` (tạo mới kèm header `Location`), `204 No Content` (xóa hoặc cập nhật không cần trả body).
+    - `4xx`: `400 Bad Request` (sai validation/cú pháp), `401 Unauthorized` (chưa đăng nhập), `403 Forbidden` (không đủ quyền), `404 Not Found` (không thấy resource), `409 Conflict` (trùng mã số thuế / xung đột dữ liệu), `422 Unprocessable Entity` (vi phạm nghiệp vụ).
+    - `5xx`: `500 Internal Server Error` (lỗi hệ thống, tuyệt đối không lộ stack trace ở production).
+  - **Chuẩn lỗi `ProblemDetails` (RFC 9457):** Mọi lỗi trả về chung một schema (`type`, `title`, `status`, `detail`, `instance`, `traceId`, `errors`) giúp client parse thống nhất.
 - **So sánh với góc nhìn Mobile/Flutter client:**
+  - Khi dùng `Dio` / `http` ở Flutter, nếu backend trả đúng Status Code (`201`, `400`, `401`, `404`, `409`) và thống nhất format `ProblemDetails`, phía client có thể viết một `ErrorInterceptor` duy nhất để refresh token (khi `401`), hiển thị lỗi từng field form (từ `errors` của `400`), hoặc hiện snackbar (từ `detail`) mà không cần đoán mò string lỗi hay kiểm tra kiểu `200 OK` nhưng bên trong `{ "success": false }`.
+  - Định dạng `camelCase` JSON + ISO-8601 UTC (`DateTime.parse()` ở Dart) giúp model `freezed`/`json_serializable` ánh xạ thẳng không cần custom converter rườm rà.
 - **Áp dụng vào IOC/ERP:**
+  - Phác thảo bản hợp đồng API v1 đầy đủ tại [docs/api/v1-companies-contract.md](../api/v1-companies-contract.md) cho module `/api/v1/companies` (CRUD, tra cứu theo mã số thuế, tạm ngưng/kích hoạt, thống kê tổng quan, phân trang/lọc/sắp xếp, chuẩn `ProblemDetails`).
+  - Thống nhất quy tắc bảo vệ dữ liệu pháp lý: `taxCode` và `establishedDate` chỉ nhập khi `POST` tạo mới, không cho sửa qua `PUT`.
 - **3 điều rút ra / Vấn đề còn vướng:**
-  1. 
-  2. 
-  3. 
+  1. **Tránh anti-pattern trả `200 OK` cho mọi trường hợp kèm `{ "code": 404, "error": "..." }`:** Làm mất toàn bộ ý nghĩa của HTTP, gây khó cho reverse proxy, monitoring, caching và interceptor ở client.
+  2. **Phân biệt rõ `401 Unauthorized` vs `403 Forbidden` và `400` vs `409`:** `401` là "chưa biết bạn là ai", `403` là "biết bạn là ai nhưng bạn không có quyền"; `400` là sai định dạng/validation đầu vào, `409` là xung đột trạng thái/dữ liệu đã tồn tại (VD: trùng `taxCode`).
+  3. **Thiết kế API Contract trước khi viết Controller (Contract-first mindset):** Giúp Frontend/Flutter và Backend thống nhất schema request/response từ đầu, tránh việc trả nhầm trực tiếp domain entity ra ngoài.
 
 ## Buổi 12 — Tạo ASP.NET Core Web API, routing, controller
 - **Ngày học:**
