@@ -27,7 +27,7 @@ docs/
 
 | Giai đoạn | Tuần | Buổi | Chủ đề chính | Plan | Notes | Trạng thái |
 | :--- | :---: | :---: | :--- | :--- | :--- | :---: |
-| **Phase 01** | 1–2 | 01–10 | C# nền tảng & Tư duy thiết kế | [Plan](plan/phase-01-csharp-foundation.md) | [Notes](notes/phase-01-csharp-foundation.md) | `[ ]` 0/10 |
+| **Phase 01** | 1–2 | 01–10 | C# nền tảng & Tư duy thiết kế | [Plan](plan/phase-01-csharp-foundation.md) | [Notes](notes/phase-01-csharp-foundation.md) | `[~]` 1/10 |
 | **Phase 02** | 3–4 | 11–20 | ASP.NET Core Web API & Thiết kế API | [Plan](plan/phase-02-aspnet-webapi.md) | [Notes](notes/phase-02-aspnet-webapi.md) | `[ ]` 0/10 |
 | **Phase 03** | 5–6 | 21–30 | Cơ sở dữ liệu, SQL & Entity Framework Core | [Plan](plan/phase-03-database-efcore.md) | [Notes](notes/phase-03-database-efcore.md) | `[ ]` 0/10 |
 | **Phase 04** | 7–8 | 31–40 | Authentication, Authorization & Bảo mật | [Plan](plan/phase-04-auth-security.md) | [Notes](notes/phase-04-auth-security.md) | `[ ]` 0/10 |
