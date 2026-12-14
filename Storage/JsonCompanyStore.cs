@@ -1,9 +1,9 @@
 using System.Text.Json;
+using IocLearning.Abstractions;
 using IocLearning.Models;
 
 namespace IocLearning.Storage;
 
-// Custom Exception: tách biệt lỗi đọc/ghi lưu trữ với lỗi nghiệp vụ (ArgumentException, InvalidOperationException)
 public class StorageException : Exception
 {
     public StorageException(string message, Exception? innerException = null)
@@ -12,12 +12,8 @@ public class StorageException : Exception
     }
 }
 
-// ===== DTO (record) chuyên dùng để lưu/đọc JSON =====
-// Lý do dùng DTO thay vì serialize thẳng Entity Company/Employee:
-// 1. Entity có { get; private set; } và Employee là abstract class (có 2 lớp con).
-// 2. DTO giữ cấu trúc JSON gọn gàng, ổn định, không phụ thuộc nội bộ của Domain Entity.
 internal record EmployeeDto(
-    string Type,              // "FullTime" hoặc "Contract"
+    string Type,
     string FullName,
     string Position,
     DateOnly JoinedDate,
@@ -41,22 +37,22 @@ internal record CompanyDto(
     List<EmployeeDto> Employees
 );
 
-public static class CompanyJsonStore
+// Chuyển từ `static class` -> `class` implement `ICompanyStore` để có thể tiêm (inject) qua DI
+// C# 12 Primary Constructor: `JsonCompanyStore(string filePath)` nhận cấu hình từ ngoài vào
+public class JsonCompanyStore(string filePath) : ICompanyStore
 {
-    // BEST PRACTICE .NET: tạo static readonly JsonSerializerOptions dùng lại nhiều lần
-    // (không new JsonSerializerOptions() trong mỗi lần gọi để tránh tốn CPU/RAM)
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        WriteIndented = true,                            // Format đẹp có xuống dòng, thụt lề
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase, // TaxCode -> "taxCode" (chuẩn REST API / Flutter)
-        PropertyNameCaseInsensitive = true               // Đọc JSON không phân biệt hoa/thường
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true
     };
 
-    // Hậu tố Async + nhận CancellationToken ct = default là chuẩn bắt buộc trong .NET hiện đại
-    public static async Task SaveToFileAsync(
-        string filePath,
-        IReadOnlyList<Company> companies,
-        CancellationToken ct = default)
+    public string StorageLocation => filePath;
+
+    public bool Exists() => File.Exists(filePath);
+
+    public async Task SaveAsync(IReadOnlyList<Company> companies, CancellationToken ct = default)
     {
         try
         {
@@ -68,13 +64,10 @@ public static class CompanyJsonStore
 
             List<CompanyDto> dtos = companies.Select(ToDto).ToList();
             string json = JsonSerializer.Serialize(dtos, JsonOptions);
-
-            // File.WriteAllTextAsync: ghi file bất đồng bộ, không block thread và hỗ trợ hủy qua ct
             await File.WriteAllTextAsync(filePath, json, ct);
         }
         catch (OperationCanceledException)
         {
-            // Không bọc OperationCanceledException thành StorageException -> ném lại nguyên bản bằng `throw;`
             throw;
         }
         catch (UnauthorizedAccessException ex)
@@ -87,9 +80,7 @@ public static class CompanyJsonStore
         }
     }
 
-    public static async Task<List<Company>> LoadFromFileAsync(
-        string filePath,
-        CancellationToken ct = default)
+    public async Task<List<Company>> LoadAsync(CancellationToken ct = default)
     {
         if (!File.Exists(filePath))
         {
@@ -105,12 +96,7 @@ public static class CompanyJsonStore
             }
 
             List<CompanyDto>? dtos = JsonSerializer.Deserialize<List<CompanyDto>>(json, JsonOptions);
-            if (dtos is null)
-            {
-                return [];
-            }
-
-            return dtos.Select(FromDto).ToList();
+            return dtos is null ? [] : dtos.Select(FromDto).ToList();
         }
         catch (OperationCanceledException)
         {
@@ -125,8 +111,6 @@ public static class CompanyJsonStore
             throw new StorageException($"Loi I/O khi doc file JSON: {ex.Message}", ex);
         }
     }
-
-    // ===== MAPPING: Entity <-> DTO =====
 
     private static CompanyDto ToDto(Company c) => new(
         Name: c.Name,
@@ -170,7 +154,6 @@ public static class CompanyJsonStore
 
     private static Company FromDto(CompanyDto dto)
     {
-        // Khởi tạo tạm isActive: true để nạp được danh sách nhân viên cũ, sau đó mới Suspend() nếu cần
         var company = new Company(
             name: dto.Name,
             taxCode: dto.TaxCode,

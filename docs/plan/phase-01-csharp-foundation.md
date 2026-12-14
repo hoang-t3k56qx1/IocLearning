@@ -35,13 +35,13 @@
 | 07 | Generics, `IEnumerable`, LINQ | Tìm kiếm và lọc doanh nghiệp | `[x]` |
 | 08 | Exception, file, JSON serialization | Đọc/ghi dữ liệu JSON | `[x]` |
 | 09 | `async`/`await`, `Task`, `CancellationToken` | Xử lý tác vụ bất đồng bộ | `[x]` |
-| 10 | SOLID, interface, Dependency Injection | Tách service và abstraction | `[ ]` |
+| 10 | SOLID, interface, Dependency Injection | Tách service và abstraction | `[x]` |
 
 ---
 
 ## Checklist hoàn thành Phase 01
 
-- [ ] Hoàn thành đủ 10 buổi và commit Git theo từng buổi.
-- [ ] Giải thích được sự khác biệt cốt lõi giữa C#/.NET và Dart/Flutter ở các phần: null-safety, property, interface, LINQ vs Iterable, `Task` vs `Future`.
-- [ ] Đã review, refactor lại tên biến/class và tách service gọn gàng sau cuối tuần 2.
-- [ ] Đã ghi chú đầy đủ vào [Notes Phase 01](../notes/phase-01-csharp-foundation.md).
+- [x] Hoàn thành đủ 10 buổi và commit Git theo từng buổi.
+- [x] Giải thích được sự khác biệt cốt lõi giữa C#/.NET và Dart/Flutter ở các phần: null-safety, property, interface, LINQ vs Iterable, `Task` vs `Future`.
+- [x] Đã review, refactor lại tên biến/class và tách service gọn gàng sau cuối tuần 2.
+- [x] Đã ghi chú đầy đủ vào [Notes Phase 01](../notes/phase-01-csharp-foundation.md).

@@ -1,36 +1,25 @@
 ﻿using System.Diagnostics;
+using IocLearning.Abstractions;
 using IocLearning.Models;
 using IocLearning.Services;
 using IocLearning.Storage;
 
-// Path.Combine: nối đường dẫn chuẩn đa nền tảng (macOS / Linux / Windows)
+// ===== COMPOSITION ROOT (Nơi duy nhất lắp ghép Dependency Injection) =====
+// Sang Phase 02 (ASP.NET Core), đoạn này sẽ trở thành:
+//   builder.Services.AddSingleton<ICompanyStore>(...);
+//   builder.Services.AddScoped<ITaxInspector, SimulatedTaxInspector>();
+//   builder.Services.AddScoped<ICompanyService, CompanyService>();
 string dataFilePath = Path.Combine(Directory.GetCurrentDirectory(), "data", "companies.json");
 
-var registry = new CompanyRegistry();
+ICompanyStore store = new JsonCompanyStore(dataFilePath);
+ITaxInspector taxInspector = new SimulatedTaxInspector();
+ICompanyService companyService = new CompanyService(store, taxInspector);
 
-// ===== NẠP DỮ LIỆU BẤT ĐỒNG BỘ KHI KHỞI ĐỘNG =====
-// Top-level statements cho phép dùng `await` trực tiếp (compiler tự tạo async Task Main)
-if (File.Exists(dataFilePath))
-{
-    try
-    {
-        var loaded = await CompanyJsonStore.LoadFromFileAsync(dataFilePath);
-        registry.ReplaceAll(loaded);
-        Console.WriteLine($"Da nap {loaded.Count} doanh nghiep tu file: {dataFilePath}");
-    }
-    catch (StorageException ex)
-    {
-        Console.WriteLine($"[Canh bao] Khong the doc file JSON ({ex.Message}). Chuyen sang du lieu mau.");
-        SeedSampleData(registry);
-    }
-}
-else
-{
-    SeedSampleData(registry);
-    Console.WriteLine("Chua co file JSON -> da khoi tao du lieu mau (chon muc 12 de luu ra file).");
-}
+// Từ dòng này trở xuống, toàn bộ ứng dụng CHỈ làm việc với interface `ICompanyService`!
+string initMessage = await companyService.InitializeAsync();
+Console.WriteLine(initMessage);
 
-// ===== VÒNG LẶP MENU CHÍNH =====
+// ===== VÒNG LẶP MENU CONSOLE (Chỉ làm nhiệm vụ hiển thị & đọc input) =====
 bool running = true;
 while (running)
 {
@@ -55,19 +44,18 @@ while (running)
     string choice = (Console.ReadLine() ?? "").Trim();
     Console.WriteLine();
 
-    // Bắt ngoại lệ tập trung từ cụ thể -> tổng quát để app không bị crash đột ngột
     try
     {
         switch (choice)
         {
             case "1":
-                PrintCompanies(registry.Companies);
+                PrintCompanies(companyService.GetAll());
                 break;
 
             case "2":
                 Console.Write("Nhap ten can tim: ");
                 string keyword = (Console.ReadLine() ?? "").Trim();
-                var matched = registry.Search(keyword: keyword, page: 1, pageSize: 50);
+                var matched = companyService.Search(keyword: keyword, page: 1, pageSize: 50);
                 PrintCompanies(matched.Items);
                 break;
 
@@ -75,7 +63,7 @@ while (running)
                 Console.Write("Nhap so nhan vien toi thieu: ");
                 if (int.TryParse(Console.ReadLine(), out int minEmployees) && minEmployees >= 0)
                 {
-                    var filtered = FilterByEmployees(registry.Companies, minEmployees, onlyActive: true);
+                    var filtered = companyService.FilterByEmployees(minEmployees, onlyActive: true);
                     PrintCompanies(filtered);
                 }
                 else
@@ -87,7 +75,7 @@ while (running)
             case "4":
                 Console.Write("Nhap ma so thue (VD: 0107654321): ");
                 string taxCode = (Console.ReadLine() ?? "").Trim();
-                if (registry.TryGetByTaxCode(taxCode, out Company? found) && found is not null)
+                if (companyService.TryGetByTaxCode(taxCode, out Company? found) && found is not null)
                 {
                     PrintCompanyDetail(found);
                 }
@@ -98,9 +86,9 @@ while (running)
                 break;
 
             case "5":
-                var (activeCount, totalEmployees, totalCapital) = GetSummary(registry.Companies);
+                var (activeCount, totalEmployees, totalCapital) = companyService.GetSummary();
                 Console.WriteLine("=== THONG KE KCN ===");
-                Console.WriteLine($"- Tong doanh nghiep: {registry.Companies.Count} (Dang hoat dong: {activeCount})");
+                Console.WriteLine($"- Tong doanh nghiep: {companyService.GetAll().Count} (Dang hoat dong: {activeCount})");
                 Console.WriteLine($"- Tong nhan su dang lam viec: {totalEmployees:N0}");
                 Console.WriteLine($"- Tong von dieu le (dang hoat dong): {totalCapital:N0} VND");
                 break;
@@ -108,7 +96,7 @@ while (running)
             case "6":
                 Console.Write("Nhap ma so thue de xem nhan su (VD: 0101234567): ");
                 string empTaxCode = (Console.ReadLine() ?? "").Trim();
-                if (registry.TryGetByTaxCode(empTaxCode, out Company? targetCompany) && targetCompany is not null)
+                if (companyService.TryGetByTaxCode(empTaxCode, out Company? targetCompany) && targetCompany is not null)
                 {
                     PrintEmployees(targetCompany);
                 }
@@ -119,47 +107,37 @@ while (running)
                 break;
 
             case "7":
-                IEnumerable<IReportable> reportItems = registry.Companies
-                    .SelectMany(c => new IReportable[] { c }.Concat(c.Employees));
-                PrintCombinedReport(reportItems);
+                PrintCombinedReport(companyService.GetCombinedReportItems());
                 break;
 
             case "8":
-                RegisterNewCompany(registry);
+                RegisterNewCompany(companyService);
                 break;
 
             case "9":
-                PrintIndustryStats(registry);
+                PrintIndustryStats(companyService);
                 break;
 
             case "10":
-                RunAdvancedSearch(registry);
+                RunAdvancedSearch(companyService);
                 break;
 
             case "11":
-                PrintTopPaidEmployees(registry);
+                PrintTopPaidEmployees(companyService);
                 break;
 
             case "12":
-                await CompanyJsonStore.SaveToFileAsync(dataFilePath, registry.Companies);
-                Console.WriteLine($"Da luu {registry.Companies.Count} doanh nghiep ra file: {dataFilePath}");
+                await companyService.SaveAsync();
+                Console.WriteLine($"Da luu {companyService.GetAll().Count} doanh nghiep ra: {companyService.StorageLocation}");
                 break;
 
             case "13":
-                if (!File.Exists(dataFilePath))
-                {
-                    Console.WriteLine($"Chua co file JSON tai: {dataFilePath}. Hay chon muc 12 de luu truoc.");
-                }
-                else
-                {
-                    var reloaded = await CompanyJsonStore.LoadFromFileAsync(dataFilePath);
-                    registry.ReplaceAll(reloaded);
-                    Console.WriteLine($"Da tai lai {reloaded.Count} doanh nghiep tu file JSON.");
-                }
+                int reloadedCount = await companyService.ReloadAsync();
+                Console.WriteLine($"Da tai lai {reloadedCount} doanh nghiep tu: {companyService.StorageLocation}");
                 break;
 
             case "14":
-                await RunParallelTaxInspectionAsync(registry);
+                await RunParallelTaxInspectionAsync(companyService);
                 break;
 
             case "0":
@@ -190,28 +168,23 @@ while (running)
     }
     catch (Exception ex)
     {
-        // Catch tổng quát luôn đặt cuối cùng
         Console.WriteLine($"[Loi khong mong muon] {ex.Message}");
     }
 }
 
-// ===== CÁC METHOD (LOCAL FUNCTIONS) =====
+// ===== CÁC HÀM HIỂN THỊ CONSOLE (chỉ phụ thuộc ICompanyService) =====
 
-static async Task RunParallelTaxInspectionAsync(CompanyRegistry registry)
+static async Task RunParallelTaxInspectionAsync(ICompanyService service)
 {
     Console.Write("Nhap timeout (ms, VD: 2000 de thanh cong, 400 de test huy): ");
     int timeoutMs = int.TryParse(Console.ReadLine(), out int ms) && ms > 0 ? ms : 2000;
 
-    // `using` đảm bảo CancellationTokenSource được Dispose sạch sau khi thoát hàm
     using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(timeoutMs));
 
-    Console.WriteLine($"Dang kiem tra song song {registry.Companies.Count} doanh nghiep (timeout: {timeoutMs}ms)...");
+    Console.WriteLine($"Dang kiem tra song song {service.GetAll().Count} doanh nghiep (timeout: {timeoutMs}ms)...");
     var sw = Stopwatch.StartNew();
 
-    InspectionResult[] results = await TaxInspectionSimulator.CheckAllParallelAsync(
-        registry.Companies,
-        cts.Token
-    );
+    InspectionResult[] results = await service.InspectAllTaxComplianceAsync(cts.Token);
 
     sw.Stop();
     int sumSequentialMs = results.Sum(r => r.DurationMs);
@@ -224,61 +197,7 @@ static async Task RunParallelTaxInspectionAsync(CompanyRegistry registry)
     }
 }
 
-static void SeedSampleData(CompanyRegistry registry)
-{
-    var companyAbc = new Company(
-        name: "Cong ty TNHH ABC",
-        taxCode: "0101234567",
-        address: "Lo A1, KCN VSIP",
-        charterCapital: 50_000_000_000m,
-        establishedDate: new DateOnly(2019, 3, 15),
-        website: "https://abc.vn",
-        lastInspectionAt: DateTime.UtcNow.AddDays(-15),
-        isActive: true
-    );
-    companyAbc.AddEmployee(new FullTimeEmployee("Nguyen Van An", "Giam doc nha may", baseSalary: 35_000_000m, allowance: 5_000_000m, new DateOnly(2019, 4, 1)));
-    companyAbc.AddEmployee(new ContractEmployee("Tran Thi Binh", "Chuyen gia QC", hourlyRate: 250_000m, hoursWorked: 96, new DateOnly(2024, 6, 15)));
-    var empResigned = new FullTimeEmployee("Le Minh Cuong", "Ky su van hanh", baseSalary: 16_000_000m, allowance: 1_500_000m, new DateOnly(2021, 2, 10));
-    empResigned.Deactivate();
-    companyAbc.AddEmployee(empResigned);
-    companyAbc.AddIndustry("San xuat");
-    companyAbc.AddIndustry("FDI");
-
-    var companyXyz = new Company(
-        name: "Cong ty CP Dien tu XYZ",
-        taxCode: "0107654321",
-        address: "Lo B2, KCN VSIP",
-        charterCapital: 120_500_000_000m,
-        establishedDate: new DateOnly(2022, 8, 1),
-        website: null,
-        lastInspectionAt: null,
-        isActive: true
-    );
-    companyXyz.AddEmployee(new FullTimeEmployee("Pham Quoc Dung", "Ky su SMT", baseSalary: 18_500_000m, allowance: 2_000_000m, new DateOnly(2022, 9, 1)));
-    companyXyz.AddEmployee(new FullTimeEmployee("Hoang Thu Ha", "Ke toan truong", baseSalary: 25_000_000m, allowance: 3_000_000m, new DateOnly(2023, 1, 5)));
-    companyXyz.AddEmployee(new ContractEmployee("Do Gia Huy", "Ky su tu dong hoa", hourlyRate: 300_000m, hoursWorked: 80, new DateOnly(2024, 3, 20)));
-    companyXyz.AddIndustry("Dien tu");
-    companyXyz.AddIndustry("FDI");
-
-    var companyMnp = new Company(
-        name: "Cong ty TNHH Co khi MNP",
-        taxCode: "0109988776",
-        address: "Lo C3, KCN VSIP",
-        charterCapital: 15_000_000_000m,
-        establishedDate: new DateOnly(2015, 11, 20),
-        website: "https://mnp.com.vn",
-        lastInspectionAt: new DateTime(2025, 10, 1, 8, 30, 0, DateTimeKind.Utc),
-        isActive: false
-    );
-    companyMnp.AddIndustry("Co khi");
-    companyMnp.AddIndustry("San xuat");
-
-    registry.TryRegister(companyAbc);
-    registry.TryRegister(companyXyz);
-    registry.TryRegister(companyMnp);
-}
-
-static void RunAdvancedSearch(CompanyRegistry registry)
+static void RunAdvancedSearch(ICompanyService service)
 {
     Console.Write("Tu khoa ten/MST (bo trong de bo qua): ");
     string? keyword = Console.ReadLine();
@@ -299,7 +218,7 @@ static void RunAdvancedSearch(CompanyRegistry registry)
     Console.Write("So dong/trang (mac dinh 2): ");
     int pageSize = int.TryParse(Console.ReadLine(), out int ps) ? ps : 2;
 
-    PagedResult<Company> result = registry.Search(keyword, industry, minCapital, onlyActive, page, pageSize);
+    PagedResult<Company> result = service.Search(keyword, industry, minCapital, onlyActive, page, pageSize);
 
     Console.WriteLine($"\n=== KET QUA LOC (Trang {result.Page}/{Math.Max(1, result.TotalPages)} | Tong: {result.TotalCount}) ===");
     PrintCompanies(result.Items);
@@ -310,9 +229,9 @@ static void RunAdvancedSearch(CompanyRegistry registry)
     }
 }
 
-static void PrintTopPaidEmployees(CompanyRegistry registry)
+static void PrintTopPaidEmployees(ICompanyService service)
 {
-    var topList = registry.GetTopPaidEmployees(top: 3);
+    var topList = service.GetTopPaidEmployees(top: 3);
     Console.WriteLine("=== TOP 3 NHAN SU THU NHAP CAO NHAT KCN ===");
 
     int rank = 1;
@@ -324,7 +243,7 @@ static void PrintTopPaidEmployees(CompanyRegistry registry)
     }
 }
 
-static void RegisterNewCompany(CompanyRegistry registry)
+static void RegisterNewCompany(ICompanyService service)
 {
     Console.Write("Ten doanh nghiep: ");
     string name = (Console.ReadLine() ?? "").Trim();
@@ -357,7 +276,7 @@ static void RegisterNewCompany(CompanyRegistry registry)
         newCompany.AddIndustry(item);
     }
 
-    if (registry.TryRegister(newCompany))
+    if (service.TryRegister(newCompany))
     {
         Console.WriteLine($"Dang ky thanh cong doanh nghiep [{newCompany.Name}]!");
     }
@@ -367,14 +286,14 @@ static void RegisterNewCompany(CompanyRegistry registry)
     }
 }
 
-static void PrintIndustryStats(CompanyRegistry registry)
+static void PrintIndustryStats(ICompanyService service)
 {
-    HashSet<string> allIndustries = registry.GetAllIndustries();
+    HashSet<string> allIndustries = service.GetAllIndustries();
     Console.WriteLine($"=== NGANH NGHE TRONG KCN ({allIndustries.Count} nganh duy nhat) ===");
     Console.WriteLine($"Danh sach (HashSet): {string.Join(", ", allIndustries)}");
 
     Console.WriteLine("\nSo luong doanh nghiep theo nganh (LINQ GroupBy):");
-    foreach (var pair in registry.CountCompaniesByIndustry().OrderByDescending(x => x.Value))
+    foreach (var pair in service.CountCompaniesByIndustry().OrderByDescending(x => x.Value))
     {
         Console.WriteLine($"- {pair.Key}: {pair.Value} doanh nghiep");
     }
@@ -456,19 +375,4 @@ static void PrintCombinedReport(IEnumerable<IReportable> items)
     {
         Console.WriteLine(item.GenerateSummaryReport());
     }
-}
-
-static List<Company> FilterByEmployees(IReadOnlyList<Company> list, int minEmployees, bool onlyActive = true) =>
-    list.Where(c => (!onlyActive || c.IsActive) && c.ActiveEmployeeCount >= minEmployees)
-        .OrderByDescending(c => c.ActiveEmployeeCount)
-        .ToList();
-
-static (int ActiveCount, int TotalEmployees, decimal TotalCapital) GetSummary(IReadOnlyList<Company> list)
-{
-    var activeCompanies = list.Where(c => c.IsActive).ToList();
-    return (
-        ActiveCount: activeCompanies.Count,
-        TotalEmployees: activeCompanies.Sum(c => c.ActiveEmployeeCount),
-        TotalCapital: activeCompanies.Sum(c => c.CharterCapital)
-    );
 }

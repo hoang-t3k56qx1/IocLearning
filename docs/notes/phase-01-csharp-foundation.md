@@ -203,11 +203,26 @@
   3. **Bọc nhầm `OperationCanceledException` vào `catch (Exception)` hoặc quên `using` cho `CancellationTokenSource`:** Nên để `OperationCanceledException` thoát riêng (`throw;`) để phân biệt "hủy có chủ đích/timeout" với "lỗi hệ thống", và luôn dùng `using var cts = ...` để giải phóng timer bên trong. 
 
 ## Buổi 10 — SOLID, interface, Dependency Injection
-- **Ngày học:**
+- **Ngày học:** 14/12/2026
 - **Kiến thức cốt lõi:**
+  - **5 nguyên lý SOLID thực chiến:**
+    - **S (Single Responsibility):** Mỗi class làm đúng 1 vai trò (`JsonCompanyStore` lưu file, `CompanyService` xử lý nghiệp vụ, `Program.cs` lắp ghép & hiển thị Console).
+    - **O (Open/Closed):** Muốn thay đổi cơ chế lưu trữ (JSON → PostgreSQL/EF Core) chỉ cần thêm class mới implement `ICompanyStore` mà không sửa `CompanyService`.
+    - **L (Liskov Substitution):** `FullTimeEmployee` / `ContractEmployee` thay thế được cho `Employee` mà không làm vỡ logic `TotalMonthlyPayroll`.
+    - **I (Interface Segregation):** Tách nhỏ interface theo đúng chức năng (`ICompanyStore`, `ITaxInspector`, `ICompanyService`).
+    - **D (Dependency Inversion):** Tầng nghiệp vụ (`CompanyService`) chỉ phụ thuộc vào abstraction (`interface`), không phụ thuộc trực tiếp vào class cài đặt cụ thể.
+  - **Dependency Injection (DI) & Composition Root:**
+    - Tiêm dependency qua **Constructor Injection** (`CompanyService(ICompanyStore store, ITaxInspector taxInspector)`) và tận dụng C# 12 **Primary Constructor** (`JsonCompanyStore(string filePath)`).
+    - **Composition Root (`Program.cs`):** Nơi duy nhất `new` các class cụ thể và lắp ghép vào nhau.
+    - 3 vòng đời DI trong ASP.NET Core (chuẩn bị cho Phase 02): `Singleton` (1 instance suốt đời app), `Scoped` (1 instance / HTTP request), `Transient` (tạo mới mỗi lần inject).
 - **So sánh với Flutter / Dart:**
+  - Constructor Injection + DI Container trong .NET tương đương `get_it` / `Riverpod` trong Flutter, nhưng được tích hợp sẵn trong lõi ASP.NET Core (`builder.Services.AddScoped<I, Impl>()`).
+  - Primary Constructor `class JsonCompanyStore(string filePath)` gần giống `JsonCompanyStore(this.filePath)` trong Dart.
 - **Áp dụng vào IOC/ERP:**
-- **3 điều rút ra / Vấn đề còn vướng:**
-  1. 
-  2. 
-  3. 
+  - Tạo thư mục `Abstractions/` (`ICompanyStore`, `ITaxInspector`, `ICompanyService`) và `Models/InspectionResult.cs`.
+  - Refactor `CompanyJsonStore` & `TaxInspectionSimulator` từ `static class` sang `JsonCompanyStore : ICompanyStore` và `SimulatedTaxInspector : ITaxInspector`.
+  - Tạo `Services/CompanyService.cs` nhận `ICompanyStore` & `ITaxInspector` qua constructor; dọn gọn `Program.cs` thành Composition Root + Console UI chỉ gọi qua `ICompanyService`.
+- **3 điều rút ra / Lỗi dễ sai cho người mới:**
+  1. **Lạm dụng `static class` cho tầng Service/Storage:** `static class` không thể implement `interface`, không thể tiêm qua DI và rất khó viết Unit Test (không mock được). Chỉ dùng `static` cho helper thuần không có trạng thái/I/O.
+  2. **Tự `new` dependency bên trong Service (`new JsonCompanyStore(...)`):** Tạo sự phụ thuộc cứng (*tight coupling*), sau này đổi từ JSON sang Database phải sửa khắp nơi. Luôn nhận `interface` qua constructor.
+  3. **Tạo 1 interface "khổng lồ" ôm mọi thứ:** Vi phạm nguyên lý I (Interface Segregation). Hãy tách nhỏ theo vai trò (`ICompanyStore` riêng, `ITaxInspector` riêng, `ICompanyService` riêng) để mỗi class chỉ phải implement đúng phần mình cần. 
