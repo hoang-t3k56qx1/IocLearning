@@ -1,10 +1,16 @@
 using Ioc.Api.Common;
+using Ioc.Api.Configuration;
+using Ioc.Api.Repositories;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace Ioc.Api.Controllers;
 
 [Route("api/v1/health")]
-public sealed class HealthController : ApiControllerBase
+public sealed class HealthController(
+    IOptions<IocApiOptions> options,
+    IHostEnvironment environment,
+    ICompanyRepository companyRepository) : ApiControllerBase
 {
     [HttpGet]
     public ActionResult<ApiResponse<object>> Check()
@@ -12,7 +18,9 @@ public sealed class HealthController : ApiControllerBase
         var payload = new
         {
             status = "Healthy",
-            service = "Ioc.Api",
+            service = options.Value.ApplicationName,
+            environment = environment.EnvironmentName,
+            storageFile = Path.GetFileName(companyRepository.StoragePath),
             timestampUtc = DateTime.UtcNow
         };
 

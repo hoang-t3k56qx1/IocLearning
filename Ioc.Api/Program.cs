@@ -41,6 +41,9 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
     };
 });
 
+// 3. Đăng ký Options Pattern + Repository + Service vào DI Container
+builder.Services.AddIocApplicationServices(builder.Configuration);
+
 builder.Services.AddOpenApi();
 
 var app = builder.Build();

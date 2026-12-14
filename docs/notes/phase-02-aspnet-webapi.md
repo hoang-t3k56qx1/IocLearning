@@ -101,13 +101,27 @@
   3. **Dùng Structured Logging (`{Method}`, `{StatusCode}`) thay vì `$"..."`:** Vừa tối ưu hiệu năng khi log level bị tắt, vừa chuẩn hóa dữ liệu log cho hệ thống giám sát production (IOC/ERP).
 
 ## Buổi 15 — DI, Service layer, cấu hình ứng dụng
-- **Ngày học:**
+- **Ngày học:** 14/12/2026
 - **Kiến thức cốt lõi:**
+  - **Kiến trúc phân lớp (Layered Architecture):**
+    - **Controller (`CompaniesController`):** siêu mỏng (*Thin Controller*), chỉ nhận HTTP request, gọi `ICompanyService` kèm `CancellationToken`, rồi chuyển `ServiceResult<T>` thành `ApiResponse<T>`.
+    - **Service (`ICompanyService` / `CompanyService`):** chứa toàn bộ quy tắc nghiệp vụ (lọc, thống kê, kiểm tra trùng `taxCode`, chuẩn hóa dữ liệu) và không phụ thuộc vào HTTP/Controller.
+    - **Repository (`ICompanyRepository` / `JsonCompanyRepository`):** lo đọc/ghi dữ liệu bền vững xuống file JSON an toàn đa luồng bằng `SemaphoreSlim(1, 1)` và ghi nguyên tử (*atomic write* qua file `.tmp` + `File.Move`). Sang Phase 03 chỉ cần đổi cài đặt sang EF Core mà không phải sửa Service hay Controller.
+  - **3 vòng đời Dependency Injection (DI Lifetimes) trong ASP.NET Core:**
+    - **`Singleton`:** 1 instance duy nhất suốt đời ứng dụng → dùng cho `JsonCompanyRepository` (cần giữ `SemaphoreSlim` và cache đồng bộ giữa các request song song).
+    - **`Scoped`:** 1 instance cho mỗi HTTP request → dùng cho `CompanyService` (và sau này là `DbContext` của EF Core).
+    - **`Transient`:** tạo mới mỗi lần inject → dùng cho helper/validator nhẹ không có trạng thái.
+  - **Cấu hình ứng dụng Strongly-Typed (`Options Pattern`):**
+    - `appsettings.json` (mặc định) bị ghi đè tự động theo môi trường bởi `appsettings.Development.json` (VD: `Data/companies.dev.json`).
+    - Ánh xạ section `"IocApi"` vào class `IocApiOptions` qua `services.Configure<IocApiOptions>(...)` rồi tiêm `IOptions<IocApiOptions>` thay vì đọc chuỗi rời rạc `Configuration["..."]`.
 - **Áp dụng vào IOC/ERP:**
+  - Tạo [IocApiOptions.cs](../../Ioc.Api/Configuration/IocApiOptions.cs), [ServiceResult.cs](../../Ioc.Api/Common/ServiceResult.cs), [ServiceCollectionExtensions.cs](../../Ioc.Api/Extensions/ServiceCollectionExtensions.cs).
+  - Tạo [ICompanyRepository.cs](../../Ioc.Api/Repositories/ICompanyRepository.cs) & [JsonCompanyRepository.cs](../../Ioc.Api/Repositories/JsonCompanyRepository.cs), [ICompanyService.cs](../../Ioc.Api/Services/ICompanyService.cs) & [CompanyService.cs](../../Ioc.Api/Services/CompanyService.cs).
+  - Làm mỏng [CompaniesController.cs](../../Ioc.Api/Controllers/CompaniesController.cs) (bỏ hoàn toàn `static List`) và cập nhật [HealthController.cs](../../Ioc.Api/Controllers/HealthController.cs) đọc cấu hình từ `IOptions<IocApiOptions>`.
 - **3 điều rút ra / Vấn đề còn vướng:**
-  1. 
-  2. 
-  3. 
+  1. **Tránh lỗi Captive Dependency:** Tuyệt đối **không** inject service `Scoped` vào trong một class `Singleton` (sẽ giữ object `Scoped` sống mãi hoặc ném lỗi lúc khởi động ở chế độ Development).
+  2. **Web API chạy đa luồng (nhiều request song song):** Nếu dùng file JSON hoặc collection dùng chung ở `Singleton`, bắt buộc phải đồng bộ bằng `SemaphoreSlim` (hoặc `ConcurrentDictionary`), nếu không 2 request ghi file cùng lúc sẽ làm hỏng dữ liệu.
+  3. **Tách `AddIocApplicationServices` ra file Extension riêng:** Giúp `Program.cs` gọn, đọc 1 lần thấy ngay toàn cảnh hệ thống thay vì phình to hàng trăm dòng khi thêm nhiều module ERP.
 
 ## Buổi 16 — Validation và Data Annotations
 - **Ngày học:**

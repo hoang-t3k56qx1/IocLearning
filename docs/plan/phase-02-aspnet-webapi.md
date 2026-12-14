@@ -19,7 +19,7 @@
 | 12 | Tạo ASP.NET Core Web API, routing, controller | API đầu tiên (`Ioc.Api` + `CompaniesController` + `ApiResponse<T>`) | `[x]` |
 | 13 | DTO, JSON, model binding | API nhận và trả DTO (`Contracts/Companies/`, `CompanyMappings`, JSON & ModelState) | `[x]` |
 | 14 | Middleware và HTTP pipeline | Middleware xử lý request (`CorrelationIdMiddleware`, `RequestLoggingMiddleware`) | `[x]` |
-| 15 | DI, Service layer, cấu hình ứng dụng | API `Company` có phân lớp | `[ ]` |
+| 15 | DI, Service layer, cấu hình ứng dụng | API `Company` có phân lớp (Controller → `CompanyService` → `JsonCompanyRepository` + `IOptions<IocApiOptions>`) | `[x]` |
 
 ---
 
