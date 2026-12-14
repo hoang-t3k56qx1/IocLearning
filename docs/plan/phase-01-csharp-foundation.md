@@ -17,7 +17,7 @@
 | :---: | :--- | :--- | :---: |
 | 01 | C# và .NET; SDK, Runtime, project, cấu trúc chương trình | Chạy project console đầu tiên (`IocLearning`), quản lý 3 doanh nghiệp cơ bản | `[x]` |
 | 02 | Biến, kiểu dữ liệu, nullable, `string`, `DateTime` | Mô hình dữ liệu doanh nghiệp | `[x]` |
-| 03 | Điều kiện, vòng lặp, method, tham số và giá trị trả về | Chương trình xử lý danh sách doanh nghiệp | `[ ]` |
+| 03 | Điều kiện, vòng lặp, method, tham số và giá trị trả về | Chương trình xử lý danh sách doanh nghiệp | `[x]` |
 | 04 | Class, object, property, constructor, access modifier | Các class `Company`, `Employee` | `[ ]` |
 | 05 | OOP: encapsulation, inheritance, polymorphism, interface | Mô hình nghiệp vụ cơ bản | `[ ]` |
 

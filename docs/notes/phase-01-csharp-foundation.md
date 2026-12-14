@@ -51,14 +51,28 @@
   3. **`Id` có thể dùng `Guid`:** Thay vì `int` tự tăng (dễ đoán số lượng bản ghi, khó gộp dữ liệu phân tán), Backend/ERP rất hay dùng `Guid` (`Guid.NewGuid()`) làm định danh duy nhất cho thực thể như `Company`.
 
 ## Buổi 03 — Điều kiện, vòng lặp, method, tham số và giá trị trả về
-- **Ngày học:**
+- **Ngày học:** 14/12/2026
 - **Kiến thức cốt lõi:**
+  - **Điều kiện & `switch` expression:** Ngoài `if`/`else` và `switch` statement truyền thống, C# hỗ trợ `switch` expression kèm pattern matching (`< 50 => "Nho"`, `< 200 => "Vua"`, `_ => "Lon"`) rất gọn và bắt buộc xử lý đủ trường hợp.
+  - **Vòng lặp:** `for`, `foreach`, `while`, `do-while`; dùng `continue` để bỏ qua phần tử không thỏa điều kiện giúp code phẳng, tránh lồng `if` sâu; dùng `while (running)` cho menu console chạy lặp.
+  - **Method & tham số:**
+    - **Local function** trong Top-level statements: nên thêm `static` để tránh vô tình phụ thuộc (capture) biến bên ngoài.
+    - **Default parameter & Named argument:** `FilterByEmployees(list, min, onlyActive: true)`.
+    - **Tham số `out` & pattern `TryXxx`:** Hàm trả về `bool` (thành công/thất bại) kèm dữ liệu qua biến `out` (như `int.TryParse(..., out int x)`, `TryFindByTaxCode(..., out Company? found)`).
+    - **Tuple return:** Trả về nhiều giá trị có đặt tên `(int ActiveCount, int TotalEmployees, decimal TotalCapital)` và destructuring bằng `var (a, b, c) = GetSummary(...)`.
 - **So sánh với Flutter / Dart:**
+  - `switch` expression của C# rất giống Dart 3 `switch` expression (`_ =>` tương đương `_ =>` của Dart).
+  - Tuple `(int ActiveCount, ...)` trong C# tương đương Record trong Dart 3.
+  - Dart không có tham số `out`: trong Dart dùng `int.tryParse(str)` trả về `int?`, còn C# dùng `int.TryParse(str, out int value)` trả về `bool` + gán giá trị vào `value`.
 - **Áp dụng vào IOC/ERP:**
-- **3 điều rút ra / Vấn đề còn vướng:**
-  1. 
-  2. 
-  3. 
+  - Xây dựng menu console chạy lặp trong `Program.cs` với 5 chức năng: xem danh sách (kèm phân loại quy mô), tìm theo tên, lọc theo số nhân viên tối thiểu, tìm theo MST (`out`), và thống kê KCN (`Tuple`).
+- **3 điều rút ra / Lỗi dễ sai cho người mới:**
+  1. **Dùng `int.Parse()` trực tiếp với input người dùng → crash chương trình:** Người mới hay gọi `int.Parse(Console.ReadLine())`; chỉ cần gõ chữ hoặc Enter trống là văng `FormatException`. **Luôn dùng `int.TryParse(..., out int value)`** cho dữ liệu từ người dùng/bên ngoài.
+  2. **Quên gán giá trị cho tham số `out` ở mọi nhánh `return`:** Trong hàm có tham số `out Company? found`, compiler **bắt buộc** phải gán giá trị (kể cả `found = null;` khi không tìm thấy) trước mọi câu lệnh `return`, nếu không sẽ báo lỗi biên dịch.
+  3. **Nhầm `switch` statement với `switch` expression & thứ tự điều kiện:**
+     - `switch` statement trong C# **bắt buộc có `break` hoặc `return`** ở cuối mỗi `case` có code (không cho fall-through như C/JS).
+     - Trong `switch` expression (`< 50`, `< 200`, `_`), **thứ tự rất quan trọng** — phải xếp từ nhỏ/hẹp trước, lớn/rộng sau, và luôn có `_ =>` ở cuối.
+     - Ngoài ra, nếu quên `static` trên local function trong `Program.cs`, hàm có thể vô tình dùng nhầm biến toàn cục `companies` thay vì tham số `list` truyền vào.
 
 ## Buổi 04 — Class, object, property, constructor, access modifier
 - **Ngày học:**
