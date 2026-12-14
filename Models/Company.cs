@@ -1,12 +1,10 @@
 namespace IocLearning.Models;
 
-public class Company
+// Kế thừa BaseEntity (có sẵn Id, CreatedAtUtc, UpdatedAtUtc) + implement IReportable
+public class Company : BaseEntity, IReportable
 {
-    // Field private đặt tên theo quy ước _camelCase
-    // Không expose List<Employee> ra ngoài để tránh bên ngoài gọi .Clear() hay .Add() bỏ qua rule
     private readonly List<Employee> _employees = [];
 
-    public Guid Id { get; }
     public string TaxCode { get; }
     public DateOnly EstablishedDate { get; }
 
@@ -17,10 +15,7 @@ public class Company
     public DateTime? LastInspectionAt { get; private set; }
     public bool IsActive { get; private set; }
 
-    // Expose dạng chỉ đọc (IReadOnlyList)
     public IReadOnlyList<Employee> Employees => _employees;
-
-    // Computed properties (giống getter trong Dart)
     public int EmployeeCount => _employees.Count;
 
     public int ActiveEmployeeCount
@@ -36,6 +31,7 @@ public class Company
         }
     }
 
+    // Đa hình: gọi chung emp.CalculateMonthlyPay() mà KHÔNG cần if/else kiểm tra FullTime hay Contract!
     public decimal TotalMonthlyPayroll
     {
         get
@@ -43,7 +39,7 @@ public class Company
             decimal total = 0m;
             foreach (var emp in _employees)
             {
-                if (emp.IsActive) total += emp.Salary;
+                if (emp.IsActive) total += emp.CalculateMonthlyPay();
             }
             return total;
         }
@@ -71,7 +67,6 @@ public class Company
         if (charterCapital <= 0)
             throw new ArgumentOutOfRangeException(nameof(charterCapital), "Von dieu le phai lon hon 0.");
 
-        Id = Guid.NewGuid();
         Name = name.Trim();
         TaxCode = taxCode.Trim();
         Address = address.Trim();
@@ -82,8 +77,6 @@ public class Company
         IsActive = isActive;
     }
 
-    // ===== CÁC METHOD NGHIỆP VỤ =====
-
     public void AddEmployee(Employee employee)
     {
         ArgumentNullException.ThrowIfNull(employee);
@@ -92,6 +85,7 @@ public class Company
             throw new InvalidOperationException("Khong the them nhan vien vao doanh nghiep dang tam ngung.");
 
         _employees.Add(employee);
+        MarkUpdated();
     }
 
     public void UpdateCharterCapital(decimal newCapital)
@@ -100,11 +94,13 @@ public class Company
             throw new ArgumentOutOfRangeException(nameof(newCapital), "Von dieu le moi phai lon hon 0.");
 
         CharterCapital = newCapital;
+        MarkUpdated();
     }
 
     public void UpdateWebsite(string? website)
     {
         Website = string.IsNullOrWhiteSpace(website) ? null : website.Trim();
+        MarkUpdated();
     }
 
     public void RecordInspection(DateTime inspectedAtUtc)
@@ -112,9 +108,25 @@ public class Company
         LastInspectionAt = inspectedAtUtc.Kind == DateTimeKind.Utc
             ? inspectedAtUtc
             : inspectedAtUtc.ToUniversalTime();
+        MarkUpdated();
     }
 
-    public void Suspend() => IsActive = false;
+    public void Suspend()
+    {
+        IsActive = false;
+        MarkUpdated();
+    }
 
-    public void Activate() => IsActive = true;
+    public void Activate()
+    {
+        IsActive = true;
+        MarkUpdated();
+    }
+
+    // Implement từ interface IReportable
+    public string GenerateSummaryReport()
+    {
+        string status = IsActive ? "Dang hoat dong" : "Tam ngung";
+        return $"[Doanh nghiep] {Name} (MST: {TaxCode}) | {status} | Nhan su: {ActiveEmployeeCount} | Quy luong: {TotalMonthlyPayroll:N0} VND/thang";
+    }
 }

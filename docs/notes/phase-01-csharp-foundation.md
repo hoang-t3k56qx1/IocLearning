@@ -100,14 +100,26 @@
   3. **Quên `public` trước `class` hoặc quên `using` khi tách thư mục `Models/`:** Không ghi `public` thì class mặc định là `internal`; tách vào `namespace IocLearning.Models;` thì file khác cần `using IocLearning.Models;` (và nhớ xóa file `Company.cs` cũ ở thư mục gốc để tránh trùng tên kiểu). 
 
 ## Buổi 05 — OOP: encapsulation, inheritance, polymorphism, interface
-- **Ngày học:**
+- **Ngày học:** 14/12/2026
 - **Kiến thức cốt lõi:**
+  - **Kế thừa (`:` & `: base(...)`):** Dùng `abstract class BaseEntity` gom các thuộc tính dùng chung (`Id`, `CreatedAtUtc`, `UpdatedAtUtc`, `protected void MarkUpdated()`) cho mọi Entity (`Company`, `Employee`). Một class chỉ kế thừa **1** class cha, gọi constructor cha bằng `: base(...)`.
+  - **Đa hình (`abstract`, `virtual`, `override`):**
+    - `abstract`: chưa có thân hàm, lớp con **bắt buộc** `override` (`CalculateMonthlyPay()`).
+    - `virtual`: có cài đặt mặc định, lớp con **có thể** `override` và gọi lại lớp cha qua `base.Method()` (`GenerateSummaryReport()`).
+    - Nhờ đa hình, `Company.TotalMonthlyPayroll` chỉ cần gọi `emp.CalculateMonthlyPay()` cho cả `FullTimeEmployee` lẫn `ContractEmployee` mà không cần `if/else` kiểm tra kiểu.
+  - **Interface (`interface I...`):** Quy ước C# đặt tên bắt đầu bằng chữ `I` (`IReportable`). Một class có thể implement nhiều interface cùng lúc (`Company : BaseEntity, IReportable`), giúp viết hàm tổng quát chỉ phụ thuộc vào abstraction (`PrintCombinedReport(IEnumerable<IReportable>)`).
 - **So sánh với Flutter / Dart:**
+  - Dart dùng `extends` và `implements` riêng biệt; C# dùng chung dấu `:` (class cha đặt trước, các interface đặt sau, phân cách bởi dấu phẩy).
+  - Dart gọi `: super(...)`, C# gọi `: base(...)`.
+  - Dart cho phép `@override` mọi method mặc định; C# **không cho override mặc định** — lớp cha bắt buộc phải gắn `virtual` hoặc `abstract`, và lớp con dùng từ khóa `override`.
+  - Dart không có từ khóa `interface` riêng như C# (`abstract interface class` mới có từ Dart 3); C# dùng `interface` và luôn bắt đầu bằng chữ `I`.
 - **Áp dụng vào IOC/ERP:**
-- **3 điều rút ra / Vấn đề còn vướng:**
-  1. 
-  2. 
-  3. 
+  - Tạo `Models/BaseEntity.cs`, `Models/IReportable.cs`, chuyển `Employee` thành `abstract class`, tách `FullTimeEmployee` và `ContractEmployee`.
+  - Cho `Company` và `Employee` cùng kế thừa `BaseEntity` và implement `IReportable`; bổ sung menu mục 7 xuất báo cáo tổng hợp từ `List<IReportable>` trong `Program.cs`.
+- **3 điều rút ra / Lỗi dễ sai cho người mới:**
+  1. **Quên từ khóa `virtual` ở lớp cha khi muốn `override` ở lớp con:** Khác Dart, nếu phương thức lớp cha không gắn `virtual`/`abstract` mà lớp con viết `override` thì compiler sẽ báo lỗi ngay.
+  2. **Dùng nhầm `new` hoặc bỏ quên `override`:** Nếu lớp con viết lại method trùng tên lớp cha mà không có `override`, C# sẽ chỉ *che khuất* (method hiding) thay vì đa hình → gọi qua biến kiểu lớp cha (`Employee`) sẽ chạy nhầm hàm của cha thay vì con.
+  3. **Khởi tạo trực tiếp `abstract class` (`new Employee(...)`) hoặc quên truyền `: base(...)`:** `abstract class` chỉ để kế thừa; khi lớp cha không có constructor rỗng, constructor lớp con **bắt buộc** gọi `: base(...)`. 
 
 ## Buổi 06 — `Array`, `List`, `Dictionary`, `HashSet`
 - **Ngày học:**

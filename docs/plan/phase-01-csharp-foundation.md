@@ -19,7 +19,7 @@
 | 02 | Biến, kiểu dữ liệu, nullable, `string`, `DateTime` | Mô hình dữ liệu doanh nghiệp | `[x]` |
 | 03 | Điều kiện, vòng lặp, method, tham số và giá trị trả về | Chương trình xử lý danh sách doanh nghiệp | `[x]` |
 | 04 | Class, object, property, constructor, access modifier | Các class `Company`, `Employee` | `[x]` |
-| 05 | OOP: encapsulation, inheritance, polymorphism, interface | Mô hình nghiệp vụ cơ bản | `[ ]` |
+| 05 | OOP: encapsulation, inheritance, polymorphism, interface | Mô hình nghiệp vụ cơ bản | `[x]` |
 
 ### Chi tiết Buổi 01 (Điểm bắt đầu)
 - Kiểm tra SDK: `dotnet --version`, `dotnet --list-sdks` (.NET 10 SDK).

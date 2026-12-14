@@ -1,18 +1,17 @@
 namespace IocLearning.Models;
 
-public class Employee
+// Kế thừa 1 class cha (BaseEntity) + implement interface (IReportable)
+public abstract class Employee : BaseEntity, IReportable
 {
-    // { get; } -> chỉ gán trong constructor (giống final trong Dart)
-    public Guid Id { get; }
     public DateOnly JoinedDate { get; }
-
-    // { get; private set; } -> bên ngoài chỉ đọc, muốn sửa phải qua method của class
     public string FullName { get; private set; }
     public string Position { get; private set; }
-    public decimal Salary { get; private set; }
     public bool IsActive { get; private set; }
 
-    public Employee(string fullName, string position, decimal salary, DateOnly joinedDate)
+    // Property abstract: lớp con bắt buộc tự khai báo loại hợp đồng
+    public abstract string EmploymentType { get; }
+
+    protected Employee(string fullName, string position, DateOnly joinedDate)
     {
         if (string.IsNullOrWhiteSpace(fullName))
             throw new ArgumentException("Ten nhan vien khong duoc de trong.", nameof(fullName));
@@ -20,24 +19,20 @@ public class Employee
         if (string.IsNullOrWhiteSpace(position))
             throw new ArgumentException("Chuc vu khong duoc de trong.", nameof(position));
 
-        if (salary <= 0)
-            throw new ArgumentOutOfRangeException(nameof(salary), "Luong phai lon hon 0.");
-
-        Id = Guid.NewGuid();
         FullName = fullName.Trim();
         Position = position.Trim();
-        Salary = salary;
         JoinedDate = joinedDate;
         IsActive = true;
     }
 
-    // Method nghiệp vụ: có kiểm tra điều kiện thay vì cho gán trực tiếp Salary = -100
-    public void UpdateSalary(decimal newSalary)
-    {
-        if (newSalary <= 0)
-            throw new ArgumentOutOfRangeException(nameof(newSalary), "Luong moi phai lon hon 0.");
+    // abstract method: chưa có thân hàm, lớp con BẮT BUỘC dùng `override` để tính lương theo cách riêng
+    public abstract decimal CalculateMonthlyPay();
 
-        Salary = newSalary;
+    // virtual method: có cài đặt mặc định, lớp con CÓ THỂ `override` nếu muốn hiển thị chi tiết hơn
+    public virtual string GenerateSummaryReport()
+    {
+        string status = IsActive ? "Dang lam" : "Da nghi";
+        return $"[Nhan su - {EmploymentType}] {FullName} ({Position}) | Thu nhap/thang: {CalculateMonthlyPay():N0} VND | {status}";
     }
 
     public void UpdatePosition(string newPosition)
@@ -46,10 +41,12 @@ public class Employee
             throw new ArgumentException("Chuc vu moi khong duoc de trong.", nameof(newPosition));
 
         Position = newPosition.Trim();
+        MarkUpdated();
     }
 
     public void Deactivate()
     {
         IsActive = false;
+        MarkUpdated();
     }
 }

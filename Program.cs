@@ -11,11 +11,12 @@ var companyAbc = new Company(
     lastInspectionAt: DateTime.UtcNow.AddDays(-15),
     isActive: true
 );
-companyAbc.AddEmployee(new Employee("Nguyen Van An", "Giam doc nha may", 35_000_000m, new DateOnly(2019, 4, 1)));
-companyAbc.AddEmployee(new Employee("Tran Thi Binh", "Truong phong QC", 22_000_000m, new DateOnly(2020, 6, 15)));
+// Thêm cả nhân viên chính thức (FullTimeEmployee) và hợp đồng (ContractEmployee)
+companyAbc.AddEmployee(new FullTimeEmployee("Nguyen Van An", "Giam doc nha may", baseSalary: 35_000_000m, allowance: 5_000_000m, new DateOnly(2019, 4, 1)));
+companyAbc.AddEmployee(new ContractEmployee("Tran Thi Binh", "Chuyen gia QC", hourlyRate: 250_000m, hoursWorked: 96, new DateOnly(2024, 6, 15)));
 
-var empResigned = new Employee("Le Minh Cuong", "Ky su van hanh", 16_000_000m, new DateOnly(2021, 2, 10));
-empResigned.Deactivate(); // Đánh dấu đã nghỉ việc
+var empResigned = new FullTimeEmployee("Le Minh Cuong", "Ky su van hanh", baseSalary: 16_000_000m, allowance: 1_500_000m, new DateOnly(2021, 2, 10));
+empResigned.Deactivate();
 companyAbc.AddEmployee(empResigned);
 
 var companyXyz = new Company(
@@ -28,9 +29,9 @@ var companyXyz = new Company(
     lastInspectionAt: null,
     isActive: true
 );
-companyXyz.AddEmployee(new Employee("Pham Quoc Dung", "Ky su SMT", 18_500_000m, new DateOnly(2022, 9, 1)));
-companyXyz.AddEmployee(new Employee("Hoang Thu Ha", "Ke toan truong", 25_000_000m, new DateOnly(2023, 1, 5)));
-companyXyz.AddEmployee(new Employee("Do Gia Huy", "Ky su tu dong hoa", 21_000_000m, new DateOnly(2024, 3, 20)));
+companyXyz.AddEmployee(new FullTimeEmployee("Pham Quoc Dung", "Ky su SMT", baseSalary: 18_500_000m, allowance: 2_000_000m, new DateOnly(2022, 9, 1)));
+companyXyz.AddEmployee(new FullTimeEmployee("Hoang Thu Ha", "Ke toan truong", baseSalary: 25_000_000m, allowance: 3_000_000m, new DateOnly(2023, 1, 5)));
+companyXyz.AddEmployee(new ContractEmployee("Do Gia Huy", "Ky su tu dong hoa", hourlyRate: 300_000m, hoursWorked: 80, new DateOnly(2024, 3, 20)));
 
 var companyMnp = new Company(
     name: "Cong ty TNHH Co khi MNP",
@@ -56,6 +57,7 @@ while (running)
     Console.WriteLine("4. Tim theo ma so thue (out)");
     Console.WriteLine("5. Thong ke KCN (Tuple)");
     Console.WriteLine("6. Xem danh sach nhan su cua doanh nghiep");
+    Console.WriteLine("7. Xuat bao cao tong hop (Interface & Polymorphism)");
     Console.WriteLine("0. Thoat");
     Console.Write("Chon chuc nang: ");
 
@@ -122,13 +124,24 @@ while (running)
             }
             break;
 
+        case "7":
+            // Sức mạnh của Interface: gom cả Company lẫn Employee vào cùng 1 List<IReportable>
+            var reportItems = new List<IReportable>();
+            foreach (var c in companies)
+            {
+                reportItems.Add(c);
+                reportItems.AddRange(c.Employees);
+            }
+            PrintCombinedReport(reportItems);
+            break;
+
         case "0":
             running = false;
             Console.WriteLine("Tam biet!");
             break;
 
         default:
-            Console.WriteLine("Lua chon khong hop le, vui long chon tu 0 den 6.");
+            Console.WriteLine("Lua chon khong hop le, vui long chon tu 0 den 7.");
             break;
     }
 }
@@ -197,10 +210,20 @@ static void PrintEmployees(Company company)
     foreach (var emp in company.Employees)
     {
         string empStatus = emp.IsActive ? "Dang lam" : "Da nghi";
-        Console.WriteLine($"- {emp.FullName} | {emp.Position} | Luong: {emp.Salary:N0} VND | Vao lam: {emp.JoinedDate:dd/MM/yyyy} ({empStatus})");
+        Console.WriteLine($"- [{emp.EmploymentType}] {emp.FullName} | {emp.Position} | Thu nhap: {emp.CalculateMonthlyPay():N0} VND | Vao lam: {emp.JoinedDate:dd/MM/yyyy} ({empStatus})");
     }
 
     Console.WriteLine($"Tong quy luong dang hoat dong: {company.TotalMonthlyPayroll:N0} VND/thang");
+}
+
+// Hàm chỉ phụ thuộc vào interface IReportable — không cần biết đối tượng thật là Company hay Employee
+static void PrintCombinedReport(IEnumerable<IReportable> items)
+{
+    Console.WriteLine("=== BAO CAO TONG HOP IOC KCN ===");
+    foreach (var item in items)
+    {
+        Console.WriteLine(item.GenerateSummaryReport());
+    }
 }
 
 static List<Company> SearchByName(List<Company> list, string keyword)
