@@ -80,10 +80,12 @@ Mọi response từ API (cả thành công lẫn thất bại) đều bọc tron
 
 ### 3.3. Response lỗi Validation (`400 Bad Request`)
 
+> `message` tự động lấy **câu lỗi đầu tiên** để client hiển thị ngay (Toast/Dialog) mà không cần đọc `errors`; đồng thời vẫn kèm `errors` theo từng field để form highlight chính xác ô nhập liệu bị sai.
+
 ```json
 {
   "success": false,
-  "message": "Dữ liệu đầu vào không hợp lệ.",
+  "message": "Tên doanh nghiệp không được để trống.",
   "data": null,
   "errors": {
     "name": ["Tên doanh nghiệp không được để trống."],
