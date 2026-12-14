@@ -28,7 +28,7 @@
 | `POST` | Tạo mới tài nguyên hoặc kích hoạt hành động | Không | Không | `201 Created` (kèm header `Location`) hoặc `200 OK` / `202 Accepted` |
 | `PUT` | Cập nhật toàn bộ tài nguyên | Không | Có | `200 OK` hoặc `204 No Content` |
 | `PATCH` | Cập nhật một phần tài nguyên (VD: đổi vốn điều lệ, trạng thái) | Không | Tùy thiết kế | `200 OK` hoặc `204 No Content` |
-| `DELETE` | Xóa (hoặc soft-delete) tài nguyên | Không | Có | `204 No Content` |
+| `DELETE` | Xóa (hoặc soft-delete) tài nguyên | Không | Có | `200 OK` (trả `ApiResponse` có `success: true`, `message`) |
 
 ### Bảng mã lỗi HTTP chuẩn hóa
 
@@ -44,35 +44,56 @@
 
 ---
 
-## 3. Chuẩn định dạng lỗi (`ProblemDetails` — RFC 9457)
+## 3. Chuẩn cấu trúc Response thống nhất (`ApiResponse<T>`)
 
-Mọi response lỗi (`4xx`, `5xx`) đều trả về `Content-Type: application/problem+json` theo chuẩn `ProblemDetails` của ASP.NET Core:
+Mọi response từ API (cả thành công lẫn thất bại) đều bọc trong một cấu trúc thống nhất `ApiResponse<T>` kết hợp với **HTTP Status Code chuẩn REST**:
+
+- `success` (`bool`): biến kiểm tra nhanh request thành công (`true`) hay thất bại (`false`).
+- `message` (`string`): thông điệp rõ ràng cho client/UI (khi lỗi, client hiển thị hoặc xử lý theo `message`).
+- `data` (`T?`): dữ liệu trả về khi thành công (`null` khi lỗi hoặc không có payload).
+- `errors` (`Record<string, string[]>?`): danh sách lỗi chi tiết theo từng field (chỉ xuất hiện khi lỗi validation `400`).
+- `traceId` (`string?`): mã truy vết request để đối chiếu log server.
+
+### 3.1. Response thành công (`200 OK` / `201 Created`)
 
 ```json
 {
-  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
-  "title": "Conflict",
-  "status": 409,
-  "detail": "Doanh nghiệp với mã số thuế '0101234567' đã tồn tại trong hệ thống.",
-  "instance": "/api/v1/companies",
+  "success": true,
+  "message": "Lấy thông tin doanh nghiệp thành công.",
+  "data": { ... },
+  "errors": null,
   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-Với lỗi Validation (`400 Bad Request`), bổ sung thêm trường `errors` theo từng field:
+### 3.2. Response lỗi nghiệp vụ / hệ thống (`404`, `409`, `422`, `500`)
 
 ```json
 {
-  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
-  "title": "One or more validation errors occurred.",
-  "status": 400,
+  "success": false,
+  "message": "Doanh nghiệp với mã số thuế '0101234567' đã tồn tại trong hệ thống.",
+  "data": null,
+  "errors": null,
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+### 3.3. Response lỗi Validation (`400 Bad Request`)
+
+```json
+{
+  "success": false,
+  "message": "Dữ liệu đầu vào không hợp lệ.",
+  "data": null,
   "errors": {
     "name": ["Tên doanh nghiệp không được để trống."],
     "charterCapital": ["Vốn điều lệ phải lớn hơn 0."]
   },
-  "traceId": "00-..."
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
+
+> **Ghi chú kiến trúc:** Trong Phase 02 (Buổi 17), chúng ta vẫn học cơ chế Global Exception Handling (`IExceptionHandler`) và `ProblemDetails` của ASP.NET Core, đồng thời ánh xạ toàn bộ exception/validation error về đúng format `ApiResponse<T>` có `success: false` và `message` nhất quán.
 
 ---
 
@@ -85,7 +106,7 @@ Với lỗi Validation (`400 Bad Request`), bổ sung thêm trường `errors` t
 | `GET` | `/api/v1/companies/by-tax-code/{taxCode}` | Tra cứu nhanh doanh nghiệp theo Mã số thuế | `200`, `404` |
 | `POST` | `/api/v1/companies` | Tạo mới doanh nghiệp | `201`, `400`, `409` |
 | `PUT` | `/api/v1/companies/{id:guid}` | Cập nhật thông tin doanh nghiệp | `200`, `400`, `404` |
-| `DELETE` | `/api/v1/companies/{id:guid}` | Xóa doanh nghiệp khỏi hệ thống | `204`, `404` |
+| `DELETE` | `/api/v1/companies/{id:guid}` | Xóa doanh nghiệp khỏi hệ thống | `200`, `404` |
 | `POST` | `/api/v1/companies/{id:guid}/suspend` | Tạm ngưng hoạt động doanh nghiệp | `200`, `404` |
 | `POST` | `/api/v1/companies/{id:guid}/activate` | Kích hoạt lại doanh nghiệp | `200`, `404` |
 | `GET` | `/api/v1/companies/summary` | Thống kê tổng quan (số DN hoạt động, tổng nhân sự, tổng vốn) | `200` |
@@ -106,53 +127,65 @@ Với lỗi Validation (`400 Bad Request`), bổ sung thêm trường `errors` t
 - `page` (`int`, mặc định `1`, tối thiểu `1`).
 - `pageSize` (`int`, mặc định `10`, trong khoảng `1..100`).
 
-**Response `200 OK` (`PagedResult<CompanySummaryResponse>`):**
+**Response `200 OK` (`ApiResponse<PagedResult<CompanySummaryResponse>>`):**
 
 ```json
 {
-  "items": [
-    {
-      "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-      "name": "Công ty TNHH Công nghệ Việt",
-      "taxCode": "0101234567",
-      "address": "Quận 1, TP. Hồ Chí Minh",
-      "charterCapital": 15000000000,
-      "establishedDate": "2018-05-10",
-      "isActive": true,
-      "industries": ["CNTT", "Phần mềm"],
-      "employeeCount": 42
-    }
-  ],
-  "page": 1,
-  "pageSize": 10,
-  "totalCount": 1,
-  "totalPages": 1,
-  "hasPreviousPage": false,
-  "hasNextPage": false
+  "success": true,
+  "message": "Lấy danh sách doanh nghiệp thành công.",
+  "data": {
+    "items": [
+      {
+        "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+        "name": "Công ty TNHH Công nghệ Việt",
+        "taxCode": "0101234567",
+        "address": "Quận 1, TP. Hồ Chí Minh",
+        "charterCapital": 15000000000,
+        "establishedDate": "2018-05-10",
+        "isActive": true,
+        "industries": ["CNTT", "Phần mềm"],
+        "employeeCount": 42
+      }
+    ],
+    "page": 1,
+    "pageSize": 10,
+    "totalCount": 1,
+    "totalPages": 1,
+    "hasPreviousPage": false,
+    "hasNextPage": false
+  },
+  "errors": null,
+  "traceId": "00-..."
 }
 ```
 
 ### 5.2. `GET /api/v1/companies/{id}`
 
-**Response `200 OK` (`CompanyDetailResponse`):**
+**Response `200 OK` (`ApiResponse<CompanyDetailResponse>`):**
 
 ```json
 {
-  "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "name": "Công ty TNHH Công nghệ Việt",
-  "taxCode": "0101234567",
-  "address": "Quận 1, TP. Hồ Chí Minh",
-  "charterCapital": 15000000000,
-  "establishedDate": "2018-05-10",
-  "website": "https://congngheviet.vn",
-  "lastInspectionAt": "2026-10-01T08:00:00Z",
-  "isActive": true,
-  "industries": ["CNTT", "Phần mềm"],
-  "employeeCount": 2,
-  "activeEmployeeCount": 2,
-  "totalMonthlyPayroll": 62000000,
-  "createdAtUtc": "2026-12-14T07:00:00Z",
-  "updatedAtUtc": "2026-12-14T08:15:00Z"
+  "success": true,
+  "message": "Lấy chi tiết doanh nghiệp thành công.",
+  "data": {
+    "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+    "name": "Công ty TNHH Công nghệ Việt",
+    "taxCode": "0101234567",
+    "address": "Quận 1, TP. Hồ Chí Minh",
+    "charterCapital": 15000000000,
+    "establishedDate": "2018-05-10",
+    "website": "https://congngheviet.vn",
+    "lastInspectionAt": "2026-10-01T08:00:00Z",
+    "isActive": true,
+    "industries": ["CNTT", "Phần mềm"],
+    "employeeCount": 2,
+    "activeEmployeeCount": 2,
+    "totalMonthlyPayroll": 62000000,
+    "createdAtUtc": "2026-12-14T07:00:00Z",
+    "updatedAtUtc": "2026-12-14T08:15:00Z"
+  },
+  "errors": null,
+  "traceId": "00-..."
 }
 ```
 
@@ -174,7 +207,7 @@ Với lỗi Validation (`400 Bad Request`), bổ sung thêm trường `errors` t
 
 **Response `201 Created`:**
 - **Header:** `Location: /api/v1/companies/3fa85f64-5717-4562-b3fc-2c963f66afa6`
-- **Body:** `CompanyDetailResponse`
+- **Body:** `ApiResponse<CompanyDetailResponse>` (`success: true`, `message: "Tạo doanh nghiệp thành công."`, `data: CompanyDetailResponse`)
 
 ### 5.4. `PUT /api/v1/companies/{id}`
 
@@ -191,11 +224,21 @@ Với lỗi Validation (`400 Bad Request`), bổ sung thêm trường `errors` t
 }
 ```
 
-**Response `200 OK`:** `CompanyDetailResponse`
+**Response `200 OK`:** `ApiResponse<CompanyDetailResponse>` (`success: true`, `message: "Cập nhật doanh nghiệp thành công."`, `data: CompanyDetailResponse`)
 
 ### 5.5. `DELETE /api/v1/companies/{id}`
 
-**Response `204 No Content`** (không có body).
+**Response `200 OK` (`ApiResponse<object>`):**
+
+```json
+{
+  "success": true,
+  "message": "Xóa doanh nghiệp thành công.",
+  "data": null,
+  "errors": null,
+  "traceId": "00-..."
+}
+```
 
 ---
 

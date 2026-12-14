@@ -19,13 +19,13 @@
     - `2xx`: `200 OK` (đọc/cập nhật có body), `201 Created` (tạo mới kèm header `Location`), `204 No Content` (xóa hoặc cập nhật không cần trả body).
     - `4xx`: `400 Bad Request` (sai validation/cú pháp), `401 Unauthorized` (chưa đăng nhập), `403 Forbidden` (không đủ quyền), `404 Not Found` (không thấy resource), `409 Conflict` (trùng mã số thuế / xung đột dữ liệu), `422 Unprocessable Entity` (vi phạm nghiệp vụ).
     - `5xx`: `500 Internal Server Error` (lỗi hệ thống, tuyệt đối không lộ stack trace ở production).
-  - **Chuẩn lỗi `ProblemDetails` (RFC 9457):** Mọi lỗi trả về chung một schema (`type`, `title`, `status`, `detail`, `instance`, `traceId`, `errors`) giúp client parse thống nhất.
+  - **Response Wrapper thống nhất `ApiResponse<T>`:** Mọi endpoint đều trả chung envelope `{ success, message, data, errors, traceId }` kết hợp đúng HTTP Status Code (`200`, `201`, `400`, `404`, `409`, `500`) — client vừa check nhanh `success` & hiển thị `message`, vừa tận dụng được HTTP status chuẩn.
 - **So sánh với góc nhìn Mobile/Flutter client:**
-  - Khi dùng `Dio` / `http` ở Flutter, nếu backend trả đúng Status Code (`201`, `400`, `401`, `404`, `409`) và thống nhất format `ProblemDetails`, phía client có thể viết một `ErrorInterceptor` duy nhất để refresh token (khi `401`), hiển thị lỗi từng field form (từ `errors` của `400`), hoặc hiện snackbar (từ `detail`) mà không cần đoán mò string lỗi hay kiểm tra kiểu `200 OK` nhưng bên trong `{ "success": false }`.
+  - Khi dùng `Dio` / `http` ở Flutter, cấu trúc `ApiResponse<T>` (`success`, `message`, `data`, `errors`) kết hợp đúng HTTP Status Code giúp parse bằng một generic class `ApiResponse<T>.fromJson(...)` duy nhất: kiểm tra `res.success`, nếu `false` thì hiển thị ngay `res.message` (hoặc highlight field từ `res.errors`).
   - Định dạng `camelCase` JSON + ISO-8601 UTC (`DateTime.parse()` ở Dart) giúp model `freezed`/`json_serializable` ánh xạ thẳng không cần custom converter rườm rà.
 - **Áp dụng vào IOC/ERP:**
-  - Phác thảo bản hợp đồng API v1 đầy đủ tại [docs/api/v1-companies-contract.md](../api/v1-companies-contract.md) cho module `/api/v1/companies` (CRUD, tra cứu theo mã số thuế, tạm ngưng/kích hoạt, thống kê tổng quan, phân trang/lọc/sắp xếp, chuẩn `ProblemDetails`).
-  - Thống nhất quy tắc bảo vệ dữ liệu pháp lý: `taxCode` và `establishedDate` chỉ nhập khi `POST` tạo mới, không cho sửa qua `PUT`.
+  - Phác thảo bản hợp đồng API v1 đầy đủ tại [docs/api/v1-companies-contract.md](../api/v1-companies-contract.md) cho module `/api/v1/companies` dùng chuẩn `ApiResponse<T>` xuyên suốt (CRUD, tra cứu theo mã số thuế, tạm ngưng/kích hoạt, thống kê tổng quan, phân trang/lọc/sắp xếp).
+  - Thống nhất quy tắc bảo vệ dữ liệu pháp lý: `taxCode` và `establishedDate` chỉ nhập khi `POST` tạo mới, không cho sửa qua `PUT`; `DELETE` trả `200 OK` kèm `ApiResponse` (`success: true`, `message`) thay vì `204` rỗng để client xử lý đồng nhất.
 - **3 điều rút ra / Vấn đề còn vướng:**
   1. **Tránh anti-pattern trả `200 OK` cho mọi trường hợp kèm `{ "code": 404, "error": "..." }`:** Làm mất toàn bộ ý nghĩa của HTTP, gây khó cho reverse proxy, monitoring, caching và interceptor ở client.
   2. **Phân biệt rõ `401 Unauthorized` vs `403 Forbidden` và `400` vs `409`:** `401` là "chưa biết bạn là ai", `403` là "biết bạn là ai nhưng bạn không có quyền"; `400` là sai định dạng/validation đầu vào, `409` là xung đột trạng thái/dữ liệu đã tồn tại (VD: trùng `taxCode`).
