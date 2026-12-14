@@ -49,6 +49,7 @@
 Mọi response từ API (cả thành công lẫn thất bại) đều bọc trong một cấu trúc thống nhất `ApiResponse<T>` kết hợp với **HTTP Status Code chuẩn REST**:
 
 - `success` (`bool`): biến kiểm tra nhanh request thành công (`true`) hay thất bại (`false`).
+- `code` (`string`): mã kết quả/mã lỗi cố định dạng `UPPER_SNAKE_CASE` để client xử lý logic chính xác (không cần so sánh chuỗi `message`).
 - `message` (`string`): thông điệp rõ ràng cho client/UI (khi lỗi, client hiển thị hoặc xử lý theo `message`).
 - `data` (`T?`): dữ liệu trả về khi thành công (`null` khi lỗi hoặc không có payload).
 - `errors` (`Record<string, string[]>?`): danh sách lỗi chi tiết theo từng field (chỉ xuất hiện khi lỗi validation `400`).
@@ -59,6 +60,7 @@ Mọi response từ API (cả thành công lẫn thất bại) đều bọc tron
 ```json
 {
   "success": true,
+  "code": "SUCCESS",
   "message": "Lấy thông tin doanh nghiệp thành công.",
   "data": { ... },
   "errors": null,
@@ -71,6 +73,7 @@ Mọi response từ API (cả thành công lẫn thất bại) đều bọc tron
 ```json
 {
   "success": false,
+  "code": "TAX_CODE_ALREADY_EXISTS",
   "message": "Doanh nghiệp với mã số thuế '0101234567' đã tồn tại trong hệ thống.",
   "data": null,
   "errors": null,
@@ -85,6 +88,7 @@ Mọi response từ API (cả thành công lẫn thất bại) đều bọc tron
 ```json
 {
   "success": false,
+  "code": "VALIDATION_ERROR",
   "message": "Tên doanh nghiệp không được để trống.",
   "data": null,
   "errors": {
@@ -94,6 +98,20 @@ Mọi response từ API (cả thành công lẫn thất bại) đều bọc tron
   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
+
+### 3.4. Bảng quy ước mã `code` chuẩn
+
+| `code` | HTTP Status | Ý nghĩa |
+| :--- | :---: | :--- |
+| `SUCCESS` | `200` / `201` | Xử lý thành công |
+| `VALIDATION_ERROR` | `400` | Dữ liệu đầu vào không hợp lệ |
+| `BAD_REQUEST` | `400` | Request sai cú pháp / JSON lỗi |
+| `UNAUTHORIZED` | `401` | Chưa xác thực hoặc token hết hạn *(Phase 04)* |
+| `FORBIDDEN` | `403` | Không đủ quyền truy cập *(Phase 04)* |
+| `COMPANY_NOT_FOUND` | `404` | Không tìm thấy doanh nghiệp |
+| `TAX_CODE_ALREADY_EXISTS` | `409` | Mã số thuế đã tồn tại |
+| `COMPANY_INACTIVE` | `422` | Doanh nghiệp đang tạm ngưng, không thể thao tác |
+| `INTERNAL_SERVER_ERROR` | `500` | Lỗi hệ thống không mong muốn |
 
 > **Ghi chú kiến trúc:** Trong Phase 02 (Buổi 17), chúng ta vẫn học cơ chế Global Exception Handling (`IExceptionHandler`) và `ProblemDetails` của ASP.NET Core, đồng thời ánh xạ toàn bộ exception/validation error về đúng format `ApiResponse<T>` có `success: false` và `message` nhất quán.
 
@@ -134,6 +152,7 @@ Mọi response từ API (cả thành công lẫn thất bại) đều bọc tron
 ```json
 {
   "success": true,
+  "code": "SUCCESS",
   "message": "Lấy danh sách doanh nghiệp thành công.",
   "data": {
     "items": [
@@ -168,6 +187,7 @@ Mọi response từ API (cả thành công lẫn thất bại) đều bọc tron
 ```json
 {
   "success": true,
+  "code": "SUCCESS",
   "message": "Lấy chi tiết doanh nghiệp thành công.",
   "data": {
     "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
@@ -235,6 +255,7 @@ Mọi response từ API (cả thành công lẫn thất bại) đều bọc tron
 ```json
 {
   "success": true,
+  "code": "SUCCESS",
   "message": "Xóa doanh nghiệp thành công.",
   "data": null,
   "errors": null,
