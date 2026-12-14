@@ -80,13 +80,25 @@
   3. **Gom Query Parameters vào class (`CompanyQueryRequest`) thay vì truyền 6–8 tham số rời vào action:** Code chữ ký method gọn hẳn, dễ mở rộng thêm `sortBy`, `page`, `pageSize` ở Buổi 18 mà không phá chữ ký controller.
 
 ## Buổi 14 — Middleware và HTTP pipeline
-- **Ngày học:**
+- **Ngày học:** 14/12/2026
 - **Kiến thức cốt lõi:**
+  - **Mô hình "củ hành" (Onion / Russian Doll) của HTTP Pipeline:**
+    - Mọi HTTP request đi qua lần lượt từng Middleware (`RequestDelegate next`): code **trước** `await next(context)` chạy ở chiều **request đi vào**, code **sau** `await next(context)` chạy ở chiều **response đi ra**.
+    - **Thứ tự đăng ký trong `Program.cs` quyết định hành vi:** `CorrelationIdMiddleware` phải đặt **trước** `RequestLoggingMiddleware` thì log mới đọc được đúng `CorrelationId`.
+  - **`HttpContext.Response.OnStarting(...)`:**
+    - Không được sửa `Response.Headers` sau khi `await next(context)` đã bắt đầu ghi response body ra network (sẽ ném `InvalidOperationException: Headers are read-only`).
+    - Dùng callback `context.Response.OnStarting(...)` để gắn `X-Correlation-Id` và `X-Elapsed-Ms` đúng thời điểm ngay trước khi response headers được flush.
+  - **Structured Logging với `ILogger<T>`:**
+    - Dùng message template có placeholder (`"[HTTP] {Method} {Path}{Query} -> {StatusCode} ({ElapsedMs:F2} ms) | CorrelationId: {CorrelationId}"`) thay vì string interpolation `$"..."` để sau này các hệ thống log (Seq, OpenTelemetry, ELK, Azure App Insights) có thể lọc/truy vấn theo từng trường.
+    - Phân cấp log theo Status Code: `2xx/3xx` → `LogInformation`, `4xx` → `LogWarning`, `5xx` → `LogError`.
 - **Áp dụng vào IOC/ERP:**
+  - Tạo [CorrelationIdMiddleware.cs](../../Ioc.Api/Middleware/CorrelationIdMiddleware.cs): đọc hoặc tự sinh `X-Correlation-Id`, đồng bộ vào `HttpContext.TraceIdentifier` để `ApiResponse<T>.TraceId`, response header và console log dùng chung 1 mã duy nhất.
+  - Tạo [RequestLoggingMiddleware.cs](../../Ioc.Api/Middleware/RequestLoggingMiddleware.cs): đo thời gian bằng `Stopwatch`, gắn `X-Elapsed-Ms` và log mọi HTTP call.
+  - Tạo [MiddlewareExtensions.cs](../../Ioc.Api/Extensions/MiddlewareExtensions.cs) (`app.UseIocRequestPipeline()`) và gắn vào [Program.cs](../../Ioc.Api/Program.cs).
 - **3 điều rút ra / Vấn đề còn vướng:**
-  1. 
-  2. 
-  3. 
+  1. **Thứ tự Middleware cực kỳ quan trọng:** Đặt `RequestLoggingMiddleware` trước `CorrelationIdMiddleware` sẽ làm log không có mã `X-Correlation-Id` từ client gửi lên.
+  2. **Luôn dùng `Response.OnStarting` khi thêm Response Header trong Middleware:** Gắn header sau `await next(context)` rất dễ gây crash khi response body đã được gửi đi trước đó.
+  3. **Dùng Structured Logging (`{Method}`, `{StatusCode}`) thay vì `$"..."`:** Vừa tối ưu hiệu năng khi log level bị tắt, vừa chuẩn hóa dữ liệu log cho hệ thống giám sát production (IOC/ERP).
 
 ## Buổi 15 — DI, Service layer, cấu hình ứng dụng
 - **Ngày học:**

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Ioc.Api.Common;
+using Ioc.Api.Extensions;
 using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -43,6 +44,9 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+// HTTP Request Pipeline (thứ tự middleware rất quan trọng!)
+app.UseIocRequestPipeline();
 
 if (app.Environment.IsDevelopment())
 {
