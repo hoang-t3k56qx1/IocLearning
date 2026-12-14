@@ -55,13 +55,29 @@
   3. **Tránh nhầm `Controller` với `ControllerBase`:** Web API thuần JSON luôn kế thừa `ControllerBase` + `[ApiController]`, không kế thừa `Controller` (dành cho MVC có Razor View).
 
 ## Buổi 13 — DTO, JSON, model binding
-- **Ngày học:**
+- **Ngày học:** 14/12/2026
 - **Kiến thức cốt lõi:**
+  - **Tại sao luôn tách Domain Entity khỏi DTO (Data Transfer Object)?**
+    - **Bảo mật dữ liệu đầu ra:** Không làm lộ các trường nội bộ/nhạy cảm của Entity (ví dụ `InternalAuditNote`, `PasswordHash`) ra JSON response.
+    - **Chống lỗ hổng Over-Posting (Mass Assignment):** `UpdateCompanyRequest` cố tình không chứa `TaxCode`, `EstablishedDate`, `IsActive`, nên client dù cố gửi thêm các trường này trong JSON cũng bị bỏ qua hoàn toàn.
+    - **Tối ưu payload & tách coupling:** Danh sách dùng `CompanySummaryResponse` gọn nhẹ, chi tiết dùng `CompanyDetailResponse` đầy đủ; sau này đổi cấu trúc bảng DB (Phase 03) cũng không làm gãy API contract của Flutter/Web.
+  - **Model Binding trong ASP.NET Core (4 nguồn chính):**
+    - `[FromRoute]`: đọc tham số trên đường dẫn (`/companies/{id:guid}`, `/by-tax-code/{taxCode}`).
+    - `[FromQuery]`: ánh xạ query string vào một object (`CompanyQueryRequest`: `?keyword=IOC&onlyActive=true&minCapital=...`).
+    - `[FromBody]`: deserialize JSON body thành `CreateCompanyRequest` / `UpdateCompanyRequest` (mỗi action tối đa 1 `[FromBody]`).
+    - `[FromHeader(Name = "X-Client-Platform")]`: đọc metadata từ HTTP request header.
+  - **Cấu hình `System.Text.Json` & `InvalidModelStateResponseFactory`:**
+    - `PropertyNamingPolicy = JsonNamingPolicy.CamelCase`, `PropertyNameCaseInsensitive = true`, `JsonStringEnumConverter` (serialize enum thành chữ thay vì số).
+    - Tùy biến `ApiBehaviorOptions.InvalidModelStateResponseFactory` để ngay cả khi Model Binding thất bại (VD: gửi chuỗi cho trường `decimal` hoặc JSON sai cú pháp), ASP.NET Core vẫn trả về đúng format `ApiResponse<T>` (`success: false`, `code: "VALIDATION_ERROR"`, `message`, `errors`, `traceId`).
+  - **Mapping tường minh (Extension Methods):** `entity.ToSummaryResponse()` / `entity.ToDetailResponse()` nhanh, dễ đọc, kiểm tra lỗi ngay lúc biên dịch (compile-time).
 - **Áp dụng vào IOC/ERP:**
+  - Tạo [CompanyEntity.cs](../../Ioc.Api/Models/CompanyEntity.cs) chứa trường nội bộ `InternalAuditNote` để chứng minh Response DTO không làm lộ dữ liệu nội bộ.
+  - Tạo bộ DTO tại `Ioc.Api/Contracts/Companies/` (`CreateCompanyRequest`, `UpdateCompanyRequest`, `CompanyQueryRequest`, `CompanySummaryResponse`, `CompanyDetailResponse`, `CompanySummaryStatsResponse`) và [CompanyMappings.cs](../../Ioc.Api/Mappings/CompanyMappings.cs).
+  - Bổ sung đầy đủ `PUT /api/v1/companies/{id}`, `POST /suspend`, `POST /activate`, `GET /summary` trong [CompaniesController.cs](../../Ioc.Api/Controllers/CompaniesController.cs) và cấu hình JSON/ModelState trong [Program.cs](../../Ioc.Api/Program.cs).
 - **3 điều rút ra / Vấn đề còn vướng:**
-  1. 
-  2. 
-  3. 
+  1. **Không bao giờ nhận hoặc trả trực tiếp Entity ở Controller:** Chỉ cần quên 1 trường nhạy cảm là lộ dữ liệu hoặc cho phép client tự sửa quyền/trạng thái (Over-Posting).
+  2. **Nếu không tùy biến `InvalidModelStateResponseFactory`, format lỗi sẽ bị "2 chuẩn":** Lỗi do mình tự trả thì theo `ApiResponse<T>`, còn lỗi JSON sai kiểu do `[ApiController]` chặn trước lại trả `ProblemDetails` mặc định khiến Flutter client parse lỗi.
+  3. **Gom Query Parameters vào class (`CompanyQueryRequest`) thay vì truyền 6–8 tham số rời vào action:** Code chữ ký method gọn hẳn, dễ mở rộng thêm `sortBy`, `page`, `pageSize` ở Buổi 18 mà không phá chữ ký controller.
 
 ## Buổi 14 — Middleware và HTTP pipeline
 - **Ngày học:**

@@ -1,14 +1,49 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Ioc.Api.Common;
+using Microsoft.AspNetCore.Mvc;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+// 1. Đăng ký Controllers + cấu hình JSON Serialization chuẩn (System.Text.Json)
+builder.Services
+    .AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+        options.JsonSerializerOptions.PropertyNameCaseInsensitive = true;
+        options.JsonSerializerOptions.Converters.Add(
+            new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+    });
 
-builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+// 2. Chuẩn hóa lỗi Model Binding / JSON sai kiểu về đúng format ApiResponse<object>
+builder.Services.Configure<ApiBehaviorOptions>(options =>
+{
+    options.InvalidModelStateResponseFactory = context =>
+    {
+        var errors = context.ModelState
+            .Where(kv => kv.Value is { Errors.Count: > 0 })
+            .ToDictionary(
+                kv => string.IsNullOrWhiteSpace(kv.Key) ? "request" : kv.Key,
+                kv => kv.Value!.Errors
+                    .Select(e => string.IsNullOrWhiteSpace(e.ErrorMessage)
+                        ? "Giá trị không hợp lệ."
+                        : e.ErrorMessage)
+                    .ToArray());
+
+        var response = ApiResponse<object>.ValidationFail(
+            errors,
+            fallbackMessage: "Dữ liệu gửi lên không đúng định dạng.",
+            traceId: context.HttpContext.TraceIdentifier);
+
+        return new BadRequestObjectResult(response);
+    };
+});
+
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();

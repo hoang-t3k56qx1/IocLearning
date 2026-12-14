@@ -21,7 +21,7 @@ POST {{baseUrl}}/api/v1/companies
 Content-Type: application/json
 
 {
-  "name": "Công ty TNHH Năng lượng Xanh IOC",
+  "name": "Công ty TNHH Năng lượng Xanh IOC1",
   "taxCode": "0399887766",
   "address": "TP. Thủ Đức, TP. Hồ Chí Minh",
   "charterCapital": 25000000000,
