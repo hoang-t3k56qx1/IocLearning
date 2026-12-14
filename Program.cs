@@ -1,4 +1,5 @@
-﻿using IocLearning.Models;
+﻿using System.Diagnostics;
+using IocLearning.Models;
 using IocLearning.Services;
 using IocLearning.Storage;
 
@@ -7,12 +8,13 @@ string dataFilePath = Path.Combine(Directory.GetCurrentDirectory(), "data", "com
 
 var registry = new CompanyRegistry();
 
-// ===== NẠP DỮ LIỆU KHI KHỞI ĐỘNG =====
+// ===== NẠP DỮ LIỆU BẤT ĐỒNG BỘ KHI KHỞI ĐỘNG =====
+// Top-level statements cho phép dùng `await` trực tiếp (compiler tự tạo async Task Main)
 if (File.Exists(dataFilePath))
 {
     try
     {
-        var loaded = CompanyJsonStore.LoadFromFile(dataFilePath);
+        var loaded = await CompanyJsonStore.LoadFromFileAsync(dataFilePath);
         registry.ReplaceAll(loaded);
         Console.WriteLine($"Da nap {loaded.Count} doanh nghiep tu file: {dataFilePath}");
     }
@@ -44,8 +46,9 @@ while (running)
     Console.WriteLine("9. Thong ke nganh nghe KCN (LINQ GroupBy)");
     Console.WriteLine("10. Loc nang cao & phan trang (LINQ + Generics PagedResult<T>)");
     Console.WriteLine("11. Top 3 nhan su thu nhap cao nhat KCN (LINQ SelectMany)");
-    Console.WriteLine("12. Luu du lieu ra file JSON");
-    Console.WriteLine("13. Tai lai du lieu tu file JSON");
+    Console.WriteLine("12. Luu du lieu ra file JSON (async)");
+    Console.WriteLine("13. Tai lai du lieu tu file JSON (async)");
+    Console.WriteLine("14. Kiem tra tinh trang thue toan KCN (Task.WhenAll + CancellationToken)");
     Console.WriteLine("0. Thoat");
     Console.Write("Chon chuc nang: ");
 
@@ -138,7 +141,7 @@ while (running)
                 break;
 
             case "12":
-                CompanyJsonStore.SaveToFile(dataFilePath, registry.Companies);
+                await CompanyJsonStore.SaveToFileAsync(dataFilePath, registry.Companies);
                 Console.WriteLine($"Da luu {registry.Companies.Count} doanh nghiep ra file: {dataFilePath}");
                 break;
 
@@ -149,10 +152,14 @@ while (running)
                 }
                 else
                 {
-                    var reloaded = CompanyJsonStore.LoadFromFile(dataFilePath);
+                    var reloaded = await CompanyJsonStore.LoadFromFileAsync(dataFilePath);
                     registry.ReplaceAll(reloaded);
                     Console.WriteLine($"Da tai lai {reloaded.Count} doanh nghiep tu file JSON.");
                 }
+                break;
+
+            case "14":
+                await RunParallelTaxInspectionAsync(registry);
                 break;
 
             case "0":
@@ -161,9 +168,13 @@ while (running)
                 break;
 
             default:
-                Console.WriteLine("Lua chon khong hop le, vui long chon tu 0 den 13.");
+                Console.WriteLine("Lua chon khong hop le, vui long chon tu 0 den 14.");
                 break;
         }
+    }
+    catch (OperationCanceledException)
+    {
+        Console.WriteLine("[Da huy tac vu] Qua thoi gian cho (timeout) hoac nguoi dung da huy.");
     }
     catch (StorageException ex)
     {
@@ -185,6 +196,33 @@ while (running)
 }
 
 // ===== CÁC METHOD (LOCAL FUNCTIONS) =====
+
+static async Task RunParallelTaxInspectionAsync(CompanyRegistry registry)
+{
+    Console.Write("Nhap timeout (ms, VD: 2000 de thanh cong, 400 de test huy): ");
+    int timeoutMs = int.TryParse(Console.ReadLine(), out int ms) && ms > 0 ? ms : 2000;
+
+    // `using` đảm bảo CancellationTokenSource được Dispose sạch sau khi thoát hàm
+    using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(timeoutMs));
+
+    Console.WriteLine($"Dang kiem tra song song {registry.Companies.Count} doanh nghiep (timeout: {timeoutMs}ms)...");
+    var sw = Stopwatch.StartNew();
+
+    InspectionResult[] results = await TaxInspectionSimulator.CheckAllParallelAsync(
+        registry.Companies,
+        cts.Token
+    );
+
+    sw.Stop();
+    int sumSequentialMs = results.Sum(r => r.DurationMs);
+
+    Console.WriteLine($"\nHoan thanh trong {sw.ElapsedMilliseconds}ms (neu chay tuan tu se mat ~{sumSequentialMs}ms):");
+    foreach (var r in results)
+    {
+        string icon = r.IsCompliant ? "OK" : "CANH BAO";
+        Console.WriteLine($"- [{icon}] {r.CompanyName} ({r.TaxCode}) | {r.Note} ({r.DurationMs}ms)");
+    }
+}
 
 static void SeedSampleData(CompanyRegistry registry)
 {

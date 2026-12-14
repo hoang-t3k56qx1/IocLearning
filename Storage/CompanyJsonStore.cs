@@ -52,11 +52,14 @@ public static class CompanyJsonStore
         PropertyNameCaseInsensitive = true               // Đọc JSON không phân biệt hoa/thường
     };
 
-    public static void SaveToFile(string filePath, IReadOnlyList<Company> companies)
+    // Hậu tố Async + nhận CancellationToken ct = default là chuẩn bắt buộc trong .NET hiện đại
+    public static async Task SaveToFileAsync(
+        string filePath,
+        IReadOnlyList<Company> companies,
+        CancellationToken ct = default)
     {
         try
         {
-            // Tạo thư mục cha nếu chưa tồn tại (Path.GetDirectoryName an toàn đa nền tảng)
             string? directory = Path.GetDirectoryName(filePath);
             if (!string.IsNullOrWhiteSpace(directory))
             {
@@ -65,7 +68,14 @@ public static class CompanyJsonStore
 
             List<CompanyDto> dtos = companies.Select(ToDto).ToList();
             string json = JsonSerializer.Serialize(dtos, JsonOptions);
-            File.WriteAllText(filePath, json);
+
+            // File.WriteAllTextAsync: ghi file bất đồng bộ, không block thread và hỗ trợ hủy qua ct
+            await File.WriteAllTextAsync(filePath, json, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            // Không bọc OperationCanceledException thành StorageException -> ném lại nguyên bản bằng `throw;`
+            throw;
         }
         catch (UnauthorizedAccessException ex)
         {
@@ -77,7 +87,9 @@ public static class CompanyJsonStore
         }
     }
 
-    public static List<Company> LoadFromFile(string filePath)
+    public static async Task<List<Company>> LoadFromFileAsync(
+        string filePath,
+        CancellationToken ct = default)
     {
         if (!File.Exists(filePath))
         {
@@ -86,7 +98,7 @@ public static class CompanyJsonStore
 
         try
         {
-            string json = File.ReadAllText(filePath);
+            string json = await File.ReadAllTextAsync(filePath, ct);
             if (string.IsNullOrWhiteSpace(json))
             {
                 return [];
@@ -100,9 +112,12 @@ public static class CompanyJsonStore
 
             return dtos.Select(FromDto).ToList();
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
         catch (JsonException ex)
         {
-            // Bắt riêng lỗi sai cú pháp JSON (file bị sửa tay hỏng cấu trúc)
             throw new StorageException($"File JSON bi loi dinh dang: {ex.Message}", ex);
         }
         catch (IOException ex)

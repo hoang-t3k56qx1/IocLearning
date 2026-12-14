@@ -186,14 +186,21 @@
   3. **Serialize trực tiếp Entity có `{ get; private set; }` / `abstract class`:** Dễ lỗi khi deserialize lại hoặc làm lộ trường nhạy cảm. Nên map Entity ↔ DTO (`record`) ở lớp Storage/API. 
 
 ## Buổi 09 — `async`/`await`, `Task`, `CancellationToken`
-- **Ngày học:**
+- **Ngày học:** 14/12/2026
 - **Kiến thức cốt lõi:**
+  - **`Task` / `Task<T>` & hậu tố `Async`:** Mọi hàm bất đồng bộ trả về `Task` (không có giá trị) hoặc `Task<T>` (có giá trị) và kết thúc bằng `Async` (`SaveToFileAsync`, `LoadFromFileAsync`, `CheckAllParallelAsync`). Top-level statements trong `Program.cs` cho phép dùng `await` trực tiếp.
+  - **`Task.WhenAll(...)`:** Chạy nhiều tác vụ I/O song song cùng lúc thay vì chờ tuần tự → giảm tổng thời gian từ tổng các tác vụ xuống bằng tác vụ chậm nhất.
+  - **`CancellationToken` & `CancellationTokenSource`:** Cơ chế chuẩn của .NET để hủy tác vụ đang chạy hoặc đặt timeout (`using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(ms));`). Truyền `CancellationToken ct = default` xuyên suốt xuống `File.ReadAllTextAsync(..., ct)`, `Task.Delay(..., ct)`. Khi hủy sẽ ném `OperationCanceledException`.
 - **So sánh với Flutter / Dart:**
+  - `Task` ↔ `Future<void>`; `Task<T>` ↔ `Future<T>`; `Task.WhenAll(...)` ↔ `Future.wait([...])`; `Task.Delay(...)` ↔ `Future.delayed(...)`.
+  - Dart không có `CancellationToken` tích hợp sẵn khắp SDK; trong .NET/ASP.NET Core, `CancellationToken` là tiêu chuẩn bắt buộc để hủy DB query / HTTP call khi client ngắt kết nối hoặc quá timeout.
 - **Áp dụng vào IOC/ERP:**
-- **3 điều rút ra / Vấn đề còn vướng:**
-  1. 
-  2. 
-  3. 
+  - Nâng cấp `Storage/CompanyJsonStore.cs` sang `SaveToFileAsync` / `LoadFromFileAsync` hỗ trợ `CancellationToken`.
+  - Tạo `Services/TaxInspectionSimulator.cs` mô phỏng kiểm tra thuế/môi trường song song toàn KCN bằng `Task.WhenAll`, đo thời gian với `Stopwatch` và kiểm thử timeout trong menu mục 14 của `Program.cs`.
+- **3 điều rút ra / Lỗi dễ sai cho người mới:**
+  1. **Viết `async void` thay vì `async Task`:** Ngoại lệ xảy ra trong `async void` không thể `try/catch` được và sẽ làm crash toàn bộ tiến trình. Luôn dùng `async Task` (chỉ trừ event handler UI).
+  2. **Gọi `.Result` hoặc `.Wait()` để ép đồng bộ trên `Task`:** Dễ gây deadlock và làm nghẽn Thread Pool trên ASP.NET Core server. Luôn `await` xuyên suốt (*async all the way*).
+  3. **Bọc nhầm `OperationCanceledException` vào `catch (Exception)` hoặc quên `using` cho `CancellationTokenSource`:** Nên để `OperationCanceledException` thoát riêng (`throw;`) để phân biệt "hủy có chủ đích/timeout" với "lỗi hệ thống", và luôn dùng `using var cts = ...` để giải phóng timer bên trong. 
 
 ## Buổi 10 — SOLID, interface, Dependency Injection
 - **Ngày học:**
