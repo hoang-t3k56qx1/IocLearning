@@ -4,47 +4,28 @@ namespace IocLearning.Services;
 
 public class CompanyRegistry
 {
-    // 1. ARRAY (T[]): kích thước cố định, nhẹ, truy cập theo chỉ số O(1)
-    // Phù hợp cho danh sách cố định ít thay đổi như danh sách phân khu của KCN
     public static readonly string[] AllowedZones = ["Lo A", "Lo B", "Lo C"];
 
-    // 2. LIST<T>: kích thước động, giữ đúng thứ tự thêm vào (giống List<T> trong Dart)
     private readonly List<Company> _companies = [];
-
-    // 3. DICTIONARY<K, V>: tra cứu theo key trong O(1) (tương đương Map<K, V> trong Dart)
-    // Dùng TaxCode làm key để vừa tìm nhanh O(1), vừa chặn trùng Mã số thuế
     private readonly Dictionary<string, Company> _companiesByTaxCode = new(StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyList<Company> Companies => _companies;
 
-    // Kiểm tra địa chỉ có nằm trong các phân khu cho phép (Array) hay không
-    public static bool IsValidZone(string address)
-    {
-        foreach (string zone in AllowedZones)
-        {
-            if (address.Contains(zone, StringComparison.OrdinalIgnoreCase))
-                return true;
-        }
-        return false;
-    }
+    // LINQ .Any() tương đương .any() trong Dart
+    public static bool IsValidZone(string address) =>
+        AllowedZones.Any(zone => address.Contains(zone, StringComparison.OrdinalIgnoreCase));
 
-    // Dùng Dictionary.TryAdd: an toàn hơn dict.Add() (dict.Add() sẽ crash nếu trùng key!)
     public bool TryRegister(Company company)
     {
         ArgumentNullException.ThrowIfNull(company);
 
         if (!_companiesByTaxCode.TryAdd(company.TaxCode, company))
-        {
-            // Trả về false nếu MST đã tồn tại trong Dictionary
             return false;
-        }
 
         _companies.Add(company);
         return true;
     }
 
-    // Tra cứu O(1) bằng Dictionary.TryGetValue
-    // LƯU Ý QUAN TRỌNG: KHÔNG viết _companiesByTaxCode[taxCode] vì sẽ văng KeyNotFoundException nếu không có!
     public bool TryGetByTaxCode(string taxCode, out Company? company)
     {
         if (string.IsNullOrWhiteSpace(taxCode))
@@ -56,33 +37,89 @@ public class CompanyRegistry
         return _companiesByTaxCode.TryGetValue(taxCode.Trim(), out company);
     }
 
-    // 4. HASHSET<T>: gom toàn bộ ngành nghề trên KCN, tự động loại bỏ trùng lặp
-    public HashSet<string> GetAllIndustries()
+    // GENERIC METHOD với ràng buộc `where T : BaseEntity` (giống `<T extends BaseEntity>` trong Dart)
+    // Nhờ ràng buộc này, ta truy cập được `x.Id` trên mọi Entity (Company, Employee...)
+    public static T? FindById<T>(IEnumerable<T> items, Guid id) where T : BaseEntity =>
+        items.FirstOrDefault(x => x.Id == id);
+
+    // LINQ SelectMany trải phẳng Industries của tất cả Company -> tạo HashSet duy nhất
+    public HashSet<string> GetAllIndustries() =>
+        _companies
+            .SelectMany(c => c.Industries)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    // LINQ SelectMany + GroupBy + ToDictionary thay cho 2 vòng lặp lồng nhau ở Buổi 06
+    public Dictionary<string, int> CountCompaniesByIndustry() =>
+        _companies
+            .SelectMany(c => c.Industries)
+            .GroupBy(industry => industry, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                group => group.Key,
+                group => group.Count(),
+                StringComparer.OrdinalIgnoreCase
+            );
+
+    // LINQ lọc đa điều kiện + sắp xếp + phân trang trả về Generics PagedResult<Company>
+    public PagedResult<Company> Search(
+        string? keyword = null,
+        string? industry = null,
+        decimal? minCapital = null,
+        bool onlyActive = false,
+        int page = 1,
+        int pageSize = 5)
     {
-        var allIndustries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var company in _companies)
+        if (page < 1) page = 1;
+        if (pageSize < 1) pageSize = 5;
+
+        // IEnumerable<Company>: Deferred Execution (truy vấn CHƯA chạy ở đây, mới chỉ ghép điều kiện)
+        IEnumerable<Company> query = _companies;
+
+        if (!string.IsNullOrWhiteSpace(keyword))
         {
-            // UnionWith: gộp thêm toàn bộ phần tử của tập khác vào HashSet hiện tại
-            allIndustries.UnionWith(company.Industries);
+            string trimmed = keyword.Trim();
+            query = query.Where(c =>
+                c.Name.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
+                || c.TaxCode.Contains(trimmed, StringComparison.OrdinalIgnoreCase));
         }
-        return allIndustries;
+
+        if (!string.IsNullOrWhiteSpace(industry))
+        {
+            string trimmedIndustry = industry.Trim();
+            query = query.Where(c => c.Industries.Contains(trimmedIndustry));
+        }
+
+        if (minCapital.HasValue)
+        {
+            query = query.Where(c => c.CharterCapital >= minCapital.Value);
+        }
+
+        if (onlyActive)
+        {
+            query = query.Where(c => c.IsActive);
+        }
+
+        // Materialize (chốt kết quả) 1 lần bằng .ToList() để tránh duyệt IEnumerable 2 lần (Count + Skip/Take)
+        var filtered = query
+            .OrderByDescending(c => c.CharterCapital)
+            .ThenBy(c => c.Name)
+            .ToList();
+
+        var pageItems = filtered
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToList();
+
+        return new PagedResult<Company>(pageItems, page, pageSize, filtered.Count);
     }
 
-    // Ứng dụng Dictionary để đếm số doanh nghiệp theo từng ngành nghề (pattern cực hay gặp ở Backend)
-    public Dictionary<string, int> CountCompaniesByIndustry()
-    {
-        var stats = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var company in _companies)
-        {
-            foreach (var industry in company.Industries)
-            {
-                // Nếu đã có key -> lấy số cũ + 1; nếu chưa có -> mặc định 0 + 1
-                stats.TryGetValue(industry, out int currentCount);
-                stats[industry] = currentCount + 1;
-            }
-        }
-
-        return stats;
-    }
+    // LINQ SelectMany: trải phẳng nhân viên của toàn bộ công ty, giữ kèm tên công ty, lấy top lương cao nhất
+    public IReadOnlyList<(string CompanyName, Employee Employee)> GetTopPaidEmployees(int top = 3) =>
+        _companies
+            .SelectMany(
+                company => company.Employees.Where(e => e.IsActive),
+                (company, employee) => (CompanyName: company.Name, Employee: employee)
+            )
+            .OrderByDescending(x => x.Employee.CalculateMonthlyPay())
+            .Take(top)
+            .ToList();
 }

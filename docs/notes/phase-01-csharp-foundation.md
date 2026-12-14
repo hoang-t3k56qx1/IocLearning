@@ -144,14 +144,25 @@
   3. **Duyệt `List` để tìm theo `Id`/`TaxCode` khi dữ liệu lớn:** Tìm trong `List` tốn `O(n)`; với các trường tra cứu thường xuyên theo mã duy nhất, nên đánh chỉ mục thêm bằng `Dictionary` để đạt `O(1)`. 
 
 ## Buổi 07 — Generics, `IEnumerable`, LINQ
-- **Ngày học:**
+- **Ngày học:** 14/12/2026
 - **Kiến thức cốt lõi:**
+  - **Generics (`<T>` & `where T : ...`):** Viết 1 lần dùng cho mọi kiểu (`PagedResult<T>` cho phân trang; `FindById<T>(IEnumerable<T> items, Guid id) where T : BaseEntity` ràng buộc kiểu để truy cập `x.Id`).
+  - **`record` vs `class`:** Dùng `record` cho DTO / gói kết quả bất biến (`PagedResult<T>`) để có miễn phí cú pháp gọn, so sánh theo giá trị (`==`), `ToString()` đẹp và toán tử `with`; dùng `class` cho Entity có vòng đời và trạng thái thay đổi (`Company`, `Employee`).
+  - **`IEnumerable<T>` & Deferred Execution:** Các toán tử LINQ (`.Where`, `.Select`, `.OrderBy`) **chưa chạy ngay** khi khai báo mà chỉ ghép biểu thức truy vấn; chỉ thực thi khi duyệt `foreach` hoặc chốt bằng `.ToList()`, `.Count()`, `.FirstOrDefault()`.
+  - **LINQ thông dụng:** `.Where()` (lọc), `.Select()` (map), `.SelectMany()` (trải phẳng danh sách lồng như toàn bộ `Employee` của mọi `Company`), `.GroupBy()` (nhóm), `.OrderByDescending().ThenBy()`, `.Skip().Take()` (phân trang), `.Count()`, `.Sum()`, `.Any()`, `.FirstOrDefault()`.
 - **So sánh với Flutter / Dart:**
+  - `IEnumerable<T>` ↔ `Iterable<T>`; `.Where` ↔ `.where`; `.Select` ↔ `.map`; `.SelectMany` ↔ `.expand`; `.Any` ↔ `.any`; `.FirstOrDefault` ↔ `.firstOrNull`.
+  - `where T : BaseEntity` ↔ `<T extends BaseEntity>`.
+  - `record` + `with` trong C# tương đương `freezed` + `.copyWith()` trong Flutter.
+  - `.OrderBy()` của LINQ trả về chuỗi mới đã sắp xếp, **không sửa list gốc** (khác `.sort()` của Dart làm thay đổi list gốc).
 - **Áp dụng vào IOC/ERP:**
-- **3 điều rút ra / Vấn đề còn vướng:**
-  1. 
-  2. 
-  3. 
+  - Tạo `Models/PagedResult.cs` (Generics `record PagedResult<T>`).
+  - Rút gọn `ActiveEmployeeCount`, `TotalMonthlyPayroll` trong `Models/Company.cs` và `CountCompaniesByIndustry` trong `Services/CompanyRegistry.cs` bằng LINQ.
+  - Thêm `Search(...)` lọc đa điều kiện + sắp xếp + phân trang (`PagedResult<Company>`) và `GetTopPaidEmployees(int top)` (`SelectMany`) vào `CompanyRegistry.cs` và menu mục 10, 11 trong `Program.cs`.
+- **3 điều rút ra / Lỗi dễ sai cho người mới:**
+  1. **Duyệt `IEnumerable<T>` nhiều lần (Multiple enumeration):** Vì Deferred Execution, nếu gọi `query.Count()` rồi lại `query.Skip(...).Take(...)` trên cùng biến `IEnumerable`, truy vấn sẽ chạy lại 2 lần → cần chốt `.ToList()` 1 lần trước khi dùng nhiều lần.
+  2. **Dùng `.First()` thay vì `.FirstOrDefault()`:** Nếu không tìm thấy phần tử nào, `.First()` sẽ văng `InvalidOperationException` làm crash chương trình; `.FirstOrDefault()` trả về `null` an toàn hơn.
+  3. **Gọi `.ToList()` quá sớm giữa chuỗi LINQ:** Nếu `.ToList()` trước `.Where()`/`.Take()` sẽ cấp phát nhiều danh sách trung gian không cần thiết (và khi sang EF Core sẽ kéo toàn bộ bảng SQL về RAM rồi mới lọc!). Luôn lọc & phân trang xong mới `.ToList()`. 
 
 ## Buổi 08 — Exception, file, JSON serialization
 - **Ngày học:**

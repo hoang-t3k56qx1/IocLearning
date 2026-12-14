@@ -22,32 +22,13 @@ public class Company : BaseEntity, IReportable
     public IReadOnlySet<string> Industries => _industries;
     public int EmployeeCount => _employees.Count;
 
-    public int ActiveEmployeeCount
-    {
-        get
-        {
-            int count = 0;
-            foreach (var emp in _employees)
-            {
-                if (emp.IsActive) count++;
-            }
-            return count;
-        }
-    }
+    // LINQ thay cho vòng lặp foreach thủ công — ngắn gọn và dễ đọc hơn hẳn
+    public int ActiveEmployeeCount => _employees.Count(e => e.IsActive);
 
-    // Đa hình: gọi chung emp.CalculateMonthlyPay() mà KHÔNG cần if/else kiểm tra FullTime hay Contract!
-    public decimal TotalMonthlyPayroll
-    {
-        get
-        {
-            decimal total = 0m;
-            foreach (var emp in _employees)
-            {
-                if (emp.IsActive) total += emp.CalculateMonthlyPay();
-            }
-            return total;
-        }
-    }
+    // Đa hình + LINQ: lọc nhân viên đang làm việc rồi cộng tổng thu nhập
+    public decimal TotalMonthlyPayroll => _employees
+        .Where(e => e.IsActive)
+        .Sum(e => e.CalculateMonthlyPay());
 
     public Company(
         string name,

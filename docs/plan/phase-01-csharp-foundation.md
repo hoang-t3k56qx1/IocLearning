@@ -32,7 +32,7 @@
 | Buổi | Nội dung | Sản phẩm đầu ra | Trạng thái |
 | :---: | :--- | :--- | :---: |
 | 06 | `Array`, `List`, `Dictionary`, `HashSet` | Quản lý danh sách dữ liệu | `[x]` |
-| 07 | Generics, `IEnumerable`, LINQ | Tìm kiếm và lọc doanh nghiệp | `[ ]` |
+| 07 | Generics, `IEnumerable`, LINQ | Tìm kiếm và lọc doanh nghiệp | `[x]` |
 | 08 | Exception, file, JSON serialization | Đọc/ghi dữ liệu JSON | `[ ]` |
 | 09 | `async`/`await`, `Task`, `CancellationToken` | Xử lý tác vụ bất đồng bộ | `[ ]` |
 | 10 | SOLID, interface, Dependency Injection | Tách service và abstraction | `[ ]` |
