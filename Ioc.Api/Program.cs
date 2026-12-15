@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Ioc.Api.Common;
 using Ioc.Api.Extensions;
+using Ioc.Api.Middleware;
 using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -44,7 +45,11 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
     };
 });
 
-// 3. Đăng ký Options Pattern + Repository + Service vào DI Container
+// 3. Đăng ký Global Exception Handler (.NET 8-10 IExceptionHandler) + ProblemDetails
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddProblemDetails();
+
+// 4. Đăng ký Options Pattern + Repository + Service vào DI Container
 builder.Services.AddIocApplicationServices(builder.Configuration);
 
 builder.Services.AddOpenApi();

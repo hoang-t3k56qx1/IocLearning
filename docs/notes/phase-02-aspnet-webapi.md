@@ -144,13 +144,28 @@
   3. **Lưu ý thứ tự chạy của `IValidatableObject`:** ASP.NET Core chỉ gọi `Validate(...)` khi các attribute cơ bản (`[Required]`, `[Range]`, `[RegularExpression]`...) đã pass hết — tránh việc báo lỗi chồng chéo khi dữ liệu cơ bản còn thiếu.
 
 ## Buổi 17 — Global exception handling, `ProblemDetails`
-- **Ngày học:**
+- **Ngày học:** 15/12/2026
 - **Kiến thức cốt lõi:**
+  - **Cơ chế `IExceptionHandler` (.NET 8–10):**
+    - Thay vì đặt `try/catch` rải rác khắp Controller hay viết middleware thủ công kiểu cũ, ta triển khai `IExceptionHandler` (`TryHandleAsync`) và đăng ký bằng `builder.Services.AddExceptionHandler<GlobalExceptionHandler>()` + `AddProblemDetails()` + `app.UseExceptionHandler()`.
+    - Trả `true` từ `TryHandleAsync` báo cho pipeline biết exception đã được xử lý xong; có thể đăng ký nhiều `IExceptionHandler` nối tiếp nhau theo chuỗi nếu cần.
+  - **Thứ tự Middleware sống còn khi có `UseExceptionHandler()`:**
+    - `CorrelationIdMiddleware` → `RequestLoggingMiddleware` → `UseExceptionHandler()` → `MapControllers()`.
+    - Đặt `CorrelationIdMiddleware` ngoài cùng để ngay cả lỗi `500` vẫn có đúng `TraceId`; đặt `RequestLoggingMiddleware` trước `UseExceptionHandler()` để log ghi nhận chính xác status `500`/`422`/`404` sau khi handler xử lý xong.
+  - **Phân loại Exception & Bảo mật thông tin lỗi:**
+    - `AppException` (`NotFoundException` `404`, `ConflictException` `409`, `BusinessRuleException` `422`): lỗi có chủ đích, log `Warning`, trả đúng `StatusCode` + `ErrorCode` + `Message`.
+    - `OperationCanceledException` (khi `RequestAborted` bị kích hoạt): client tự ngắt kết nối → trả `499`, log `Information` (tránh làm ồn hệ thống cảnh báo `500`).
+    - Lỗi không lường trước (`Exception` khác): log `LogError` đầy đủ stack trace trên server, trả `500` với thông điệp an toàn (`INTERNAL_SERVER_ERROR`) — tuyệt đối **không** lộ stack trace ở Production (chỉ kèm `errors.debug` khi `environment.IsDevelopment()`).
+  - **`ProblemDetails` (RFC 9457) vs `ApiResponse<T>`:**
+    - ASP.NET Core có sẵn `AddProblemDetails()` cho chuẩn RFC 9457; trong dự án này ta bật `AddProblemDetails()` làm hạ tầng cho `UseExceptionHandler()`, đồng thời ánh xạ output về đúng `ApiResponse<object>` (`success`, `code`, `message`, `data`, `errors`, `traceId`) để Flutter client chỉ phải parse 1 cấu trúc duy nhất.
 - **Áp dụng vào IOC/ERP:**
+  - Tạo [AppException.cs](../../Ioc.Api/Exceptions/AppException.cs) (`NotFoundException`, `ConflictException`, `BusinessRuleException`).
+  - Tạo [GlobalExceptionHandler.cs](../../Ioc.Api/Middleware/GlobalExceptionHandler.cs) và gắn vào [Program.cs](../../Ioc.Api/Program.cs) + [MiddlewareExtensions.cs](../../Ioc.Api/Extensions/MiddlewareExtensions.cs).
+  - Thêm endpoint test lỗi chỉ chạy ở `Development`: `GET /api/v1/health/test-error?type=unhandled|notfound|conflict|business` trong [HealthController.cs](../../Ioc.Api/Controllers/HealthController.cs).
 - **3 điều rút ra / Vấn đề còn vướng:**
-  1. 
-  2. 
-  3. 
+  1. **Quên `builder.Services.AddProblemDetails()` khi gọi `app.UseExceptionHandler()` không tham số sẽ báo lỗi lúc khởi động:** ASP.NET Core yêu cầu có `IProblemDetailsService` hoặc đường dẫn fallback để kích hoạt `UseExceptionHandler()`.
+  2. **Không trả stack trace / thông báo SQL ra Production:** Kẻ tấn công có thể dựa vào thông báo lỗi chi tiết để dò tên bảng, phiên bản DB, cấu trúc thư mục server; chỉ log chi tiết ra server log kèm `TraceId`.
+  3. **Khi nào dùng `ServiceResult<T>` vs ném `AppException`:** Các luồng nghiệp vụ phổ biến dự đoán được (tìm không thấy, trùng MST) dùng `ServiceResult<T>` rõ ràng và nhanh; các lỗi bất thường/vi phạm sâu trong domain hoặc lỗi hệ thống để `GlobalExceptionHandler` lo.
 
 ## Buổi 18 — Pagination, filtering, sorting, searching
 - **Ngày học:**
