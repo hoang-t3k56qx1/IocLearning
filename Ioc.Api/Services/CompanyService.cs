@@ -1,8 +1,10 @@
 using Ioc.Api.Common;
+using Ioc.Api.Configuration;
 using Ioc.Api.Contracts.Companies;
 using Ioc.Api.Mappings;
 using Ioc.Api.Models;
 using Ioc.Api.Repositories;
+using Microsoft.Extensions.Options;
 
 namespace Ioc.Api.Services;
 
@@ -12,23 +14,27 @@ namespace Ioc.Api.Services;
 /// </summary>
 public sealed class CompanyService(
     ICompanyRepository repository,
+    IOptions<IocApiOptions> options,
     ILogger<CompanyService> logger) : ICompanyService
 {
-    public async Task<ServiceResult<IReadOnlyList<CompanySummaryResponse>>> GetAllAsync(
+    public async Task<ServiceResult<PagedResult<CompanySummaryResponse>>> GetAllAsync(
         CompanyQueryRequest query,
         string? clientPlatform = null,
         CancellationToken ct = default)
     {
         IEnumerable<CompanyEntity> filtered = await repository.GetAllAsync(ct);
 
+        // 1. Searching (tìm theo tên, mã số thuế hoặc địa chỉ)
         if (!string.IsNullOrWhiteSpace(query.Keyword))
         {
             string kw = query.Keyword.Trim();
             filtered = filtered.Where(c =>
                 c.Name.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
-                c.TaxCode.Contains(kw, StringComparison.OrdinalIgnoreCase));
+                c.TaxCode.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                c.Address.Contains(kw, StringComparison.OrdinalIgnoreCase));
         }
 
+        // 2. Filtering
         if (!string.IsNullOrWhiteSpace(query.Industry))
         {
             string industry = query.Industry.Trim();
@@ -41,20 +47,58 @@ public sealed class CompanyService(
             filtered = filtered.Where(c => c.CharterCapital >= query.MinCapital.Value);
         }
 
+        if (query.MaxCapital.HasValue)
+        {
+            filtered = filtered.Where(c => c.CharterCapital <= query.MaxCapital.Value);
+        }
+
         if (query.OnlyActive)
         {
             filtered = filtered.Where(c => c.IsActive);
         }
 
-        IReadOnlyList<CompanySummaryResponse> items = filtered
+        // Materialize danh sách đã lọc để đếm tổng số bản ghi (TotalCount) chính xác trước khi cắt trang
+        List<CompanyEntity> matched = filtered.ToList();
+        int totalCount = matched.Count;
+
+        // 3. Sorting theo whitelist an toàn
+        bool isDesc = string.Equals(query.SortDir?.Trim(), "desc", StringComparison.OrdinalIgnoreCase);
+        string sortBy = (query.SortBy ?? "name").Trim().ToLowerInvariant();
+
+        IEnumerable<CompanyEntity> sorted = (sortBy, isDesc) switch
+        {
+            ("chartercapital", false) => matched.OrderBy(c => c.CharterCapital).ThenBy(c => c.Name),
+            ("chartercapital", true) => matched.OrderByDescending(c => c.CharterCapital).ThenBy(c => c.Name),
+            ("establisheddate", false) => matched.OrderBy(c => c.EstablishedDate).ThenBy(c => c.Name),
+            ("establisheddate", true) => matched.OrderByDescending(c => c.EstablishedDate).ThenBy(c => c.Name),
+            ("createdatutc", false) => matched.OrderBy(c => c.CreatedAtUtc),
+            ("createdatutc", true) => matched.OrderByDescending(c => c.CreatedAtUtc),
+            ("employeecount", false) => matched.OrderBy(c => c.EmployeeCount).ThenBy(c => c.Name),
+            ("employeecount", true) => matched.OrderByDescending(c => c.EmployeeCount).ThenBy(c => c.Name),
+            (_, true) => matched.OrderByDescending(c => c.Name, StringComparer.OrdinalIgnoreCase),
+            _ => matched.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+        };
+
+        // 4. Pagination (áp dụng DefaultPageSize & MaxPageSize từ appsettings.json)
+        int defaultPageSize = options.Value.DefaultPageSize > 0 ? options.Value.DefaultPageSize : 10;
+        int maxPageSize = options.Value.MaxPageSize > 0 ? options.Value.MaxPageSize : 100;
+        int page = Math.Max(1, query.Page);
+        int pageSize = Math.Clamp(query.PageSize ?? defaultPageSize, 1, maxPageSize);
+
+        // 5. Cắt trang & Map sang Response DTO gọn nhẹ
+        IReadOnlyList<CompanySummaryResponse> items = sorted
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .Select(c => c.ToSummaryResponse())
             .ToList();
+
+        var paged = new PagedResult<CompanySummaryResponse>(items, page, pageSize, totalCount);
 
         string msg = string.IsNullOrWhiteSpace(clientPlatform)
             ? "Lấy danh sách doanh nghiệp thành công."
             : $"Lấy danh sách doanh nghiệp thành công (client: {clientPlatform}).";
 
-        return ServiceResult<IReadOnlyList<CompanySummaryResponse>>.Ok(items, msg);
+        return ServiceResult<PagedResult<CompanySummaryResponse>>.Ok(paged, msg);
     }
 
     public async Task<ServiceResult<CompanySummaryStatsResponse>> GetSummaryAsync(CancellationToken ct = default)

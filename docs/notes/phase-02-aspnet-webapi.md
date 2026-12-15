@@ -168,13 +168,29 @@
   3. **Khi nào dùng `ServiceResult<T>` vs ném `AppException`:** Các luồng nghiệp vụ phổ biến dự đoán được (tìm không thấy, trùng MST) dùng `ServiceResult<T>` rõ ràng và nhanh; các lỗi bất thường/vi phạm sâu trong domain hoặc lỗi hệ thống để `GlobalExceptionHandler` lo.
 
 ## Buổi 18 — Pagination, filtering, sorting, searching
-- **Ngày học:**
+- **Ngày học:** 15/12/2026
 - **Kiến thức cốt lõi:**
+  - **Thứ tự xử lý chuẩn cho API danh sách (rất quan trọng cả khi chuyển sang SQL/EF Core ở Phase 03):**
+    1. **Searching & Filtering** (lọc trước để giảm tập dữ liệu).
+    2. **Đếm `TotalCount`** trên tập **đã lọc** (không phải đếm trên toàn bộ bảng hay đếm sau khi cắt trang!).
+    3. **Sorting** theo **Whitelist an toàn** (`AllowedSortFields`: `name`, `charterCapital`, `establishedDate`, `createdAtUtc`, `employeeCount` + `ThenBy` làm tie-breaker để thứ tự trang không bị nhảy lung tung khi 2 bản ghi trùng giá trị sort).
+    4. **Pagination:** `Skip((page - 1) * pageSize).Take(pageSize)` với chặn trần `MaxPageSize` (100) từ `IOptions<IocApiOptions>`.
+    5. **Mapping sang `CompanySummaryResponse`** chỉ cho các bản ghi của trang hiện tại (tối ưu bộ nhớ/CPU).
+  - **`PagedResult<T>` Generic:**
+    - Đóng gói `Items`, `Page`, `PageSize`, `TotalCount` cùng 3 property tính sẵn `TotalPages`, `HasPreviousPage`, `HasNextPage` — giúp Flutter `ListView` / Infinite Scroll quyết định ngay có load trang tiếp theo hay không.
+  - **An toàn Query Parameters:**
+    - Chặn `pageSize > 100` (tránh tấn công DoS đòi tải 1 triệu dòng 1 lần).
+    - Chặn `sortBy` nằm ngoài whitelist (tránh lỗi runtime hoặc SQL/Dynamic-LINQ injection).
+    - Kiểm tra liên trường `minCapital <= maxCapital` trong `IValidatableObject`.
 - **Áp dụng vào IOC/ERP:**
+  - Tạo [PagedResult.cs](../../Ioc.Api/Common/PagedResult.cs).
+  - Nâng cấp [CompanyQueryRequest.cs](../../Ioc.Api/Contracts/Companies/CompanyQueryRequest.cs) đủ 4 nhóm Searching, Filtering, Sorting (whitelist), Pagination.
+  - Nâng cấp [CompanyService.cs](../../Ioc.Api/Services/CompanyService.cs) & [CompaniesController.cs](../../Ioc.Api/Controllers/CompaniesController.cs) trả về `ApiResponse<PagedResult<CompanySummaryResponse>>` đúng hợp đồng v1.
+  - Mở rộng dữ liệu mẫu trong [JsonCompanyRepository.cs](../../Ioc.Api/Repositories/JsonCompanyRepository.cs) lên 5 doanh nghiệp để kiểm thử phân trang thực tế.
 - **3 điều rút ra / Vấn đề còn vướng:**
-  1. 
-  2. 
-  3. 
+  1. **Luôn chặn trần `pageSize` trên server (`Math.Clamp` + `[Range(1, 100)]`):** Không bao giờ tin client; chỉ 1 request `?pageSize=1000000` không kiểm soát có thể làm tràn RAM server.
+  2. **Luôn có `ThenBy` phụ khi sort theo trường có thể trùng giá trị (VD: `charterCapital`, `establishedDate`):** Nếu không có tie-breaker ổn định, cùng 1 bản ghi có thể xuất hiện ở cả trang 1 lẫn trang 2 (hoặc bị mất) khi phân trang.
+  3. **Bắt buộc lọc `SortBy` bằng Whitelist thay vì nhận tên cột tự do:** Khi sang EF Core / SQL ở Phase 03, quy tắc whitelist này giúp ánh xạ sang `Expression` an toàn 100%, không bao giờ dính lỗi bảo mật.
 
 ## Buổi 19 — OpenAPI, Swagger và mô tả endpoint
 - **Ngày học:**

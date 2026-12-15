@@ -13,9 +13,9 @@ namespace Ioc.Api.Controllers;
 [Route("api/v1/companies")]
 public sealed class CompaniesController(ICompanyService companyService) : ApiControllerBase
 {
-    // GET /api/v1/companies?keyword=...&industry=...&minCapital=...&onlyActive=true
+    // GET /api/v1/companies?keyword=...&industry=...&minCapital=...&maxCapital=...&onlyActive=true&sortBy=charterCapital&sortDir=desc&page=1&pageSize=2
     [HttpGet]
-    public async Task<ActionResult<ApiResponse<IReadOnlyList<CompanySummaryResponse>>>> GetAll(
+    public async Task<ActionResult<ApiResponse<PagedResult<CompanySummaryResponse>>>> GetAll(
         [FromQuery] CompanyQueryRequest query,
         [FromHeader(Name = "X-Client-Platform")] string? clientPlatform = null,
         CancellationToken ct = default)

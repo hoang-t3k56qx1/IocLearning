@@ -29,7 +29,7 @@
 | :---: | :--- | :--- | :---: |
 | 16 | Validation và Data Annotations | Kiểm tra dữ liệu đầu vào (`Data Annotations`, `[NotInFutureDate]`, `IValidatableObject`, `camelCase` errors) | `[x]` |
 | 17 | Global exception handling, `ProblemDetails` | Chuẩn lỗi API thống nhất (`GlobalExceptionHandler : IExceptionHandler`, `AppException`) | `[x]` |
-| 18 | Pagination, filtering, sorting, searching | API danh sách có phân trang | `[ ]` |
+| 18 | Pagination, filtering, sorting, searching | API danh sách có phân trang (`PagedResult<T>`, whitelist sorting, `MaxPageSize` guard) | `[x]` |
 | 19 | OpenAPI, Swagger và mô tả endpoint | Tài liệu API có thể kiểm thử | `[ ]` |
 | 20 | API versioning và quy ước thiết kế API | Bộ API `v1` nhất quán (`/api/v1/...`) | `[ ]` |
 

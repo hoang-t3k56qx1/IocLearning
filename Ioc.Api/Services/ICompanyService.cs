@@ -9,7 +9,7 @@ namespace Ioc.Api.Services;
 /// </summary>
 public interface ICompanyService
 {
-    Task<ServiceResult<IReadOnlyList<CompanySummaryResponse>>> GetAllAsync(
+    Task<ServiceResult<PagedResult<CompanySummaryResponse>>> GetAllAsync(
         CompanyQueryRequest query,
         string? clientPlatform = null,
         CancellationToken ct = default);

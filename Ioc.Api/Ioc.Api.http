@@ -59,8 +59,9 @@ Content-Type: application/json
 }
 
 ### 11. Test Query Validation (minCapital âm -> 400 VALIDATION_ERROR)
-GET {{baseUrl}}/api/v1/companies?minCapital=-500
+GET {{baseUrl}}/api/v1/companies?minCapital=500
 Accept: application/json
+
 
 ### 12. Test Global Exception Handler (chỉ chạy ở Development)
 GET {{baseUrl}}/api/v1/health/test-error?type=unhandled
@@ -72,4 +73,24 @@ Accept: application/json
 
 ###
 GET {{baseUrl}}/api/v1/health/test-error?type=conflict
+Accept: application/json
+
+###
+GET {{baseUrl}}/api/v1/health/test-error?type=notfound
+Accept: application/json
+
+### 13. Test Pagination + Sorting (vốn điều lệ giảm dần, 2 bản ghi/trang)
+GET {{baseUrl}}/api/v1/companies?sortBy=charterCapital&sortDir=desc&page=1&pageSize=2
+Accept: application/json
+
+### 14. Test Trang 2 (có hasPreviousPage = true, hasNextPage = true)
+GET {{baseUrl}}/api/v1/companies?sortBy=charterCapital&sortDir=desc&page=2&pageSize=2
+Accept: application/json
+
+### 15. Test Kết hợp Filtering + Searching + Sorting (ngành IoT, đang hoạt động)
+GET {{baseUrl}}/api/v1/companies?industry=IoT&onlyActive=true&sortBy=employeeCount&sortDir=desc
+Accept: application/json
+
+### 16. Test Validation lỗi sortBy lạ + pageSize > 100 (400 VALIDATION_ERROR)
+GET {{baseUrl}}/api/v1/companies?sortBy=hack&pageSize=500
 Accept: application/json

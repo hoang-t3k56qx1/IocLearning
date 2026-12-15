@@ -225,6 +225,63 @@ public sealed class JsonCompanyRepository : ICompanyRepository
             CreatedAtUtc = new DateTime(2026, 12, 2, 7, 0, 0, DateTimeKind.Utc),
             UpdatedAtUtc = new DateTime(2026, 12, 12, 10, 0, 0, DateTimeKind.Utc),
             InternalAuditNote = "BẢO MẬT NỘI BỘ: Cần kiểm tra định kỳ trạm cảm biến Q1/2027."
+        },
+        new()
+        {
+            Id = Guid.Parse("33333333-3333-3333-3333-333333333333"),
+            Name = "Công ty TNHH Giải pháp Giao thông Thông minh",
+            TaxCode = "0312223334",
+            Address = "Quận 3, TP. Hồ Chí Minh",
+            CharterCapital = 8_500_000_000m,
+            EstablishedDate = new DateOnly(2019, 9, 2),
+            Website = "https://smart-traffic.vn",
+            LastInspectionAt = new DateTime(2026, 8, 20, 6, 0, 0, DateTimeKind.Utc),
+            IsActive = true,
+            Industries = ["IoT", "Giao thông"],
+            EmployeeCount = 28,
+            ActiveEmployeeCount = 26,
+            TotalMonthlyPayroll = 610_000_000m,
+            CreatedAtUtc = new DateTime(2026, 12, 3, 7, 0, 0, DateTimeKind.Utc),
+            UpdatedAtUtc = new DateTime(2026, 12, 11, 9, 0, 0, DateTimeKind.Utc),
+            InternalAuditNote = "BẢO MẬT NỘI BỘ: Triển khai camera AI tại 12 nút giao."
+        },
+        new()
+        {
+            Id = Guid.Parse("44444444-4444-4444-4444-444444444444"),
+            Name = "Công ty Cổ phần Môi trường Đô thị Xanh",
+            TaxCode = "0105556667",
+            Address = "Quận Cầu Giấy, Hà Nội",
+            CharterCapital = 32_000_000_000m,
+            EstablishedDate = new DateOnly(2015, 1, 20),
+            Website = "https://dothixanh.vn",
+            LastInspectionAt = new DateTime(2026, 9, 10, 7, 30, 0, DateTimeKind.Utc),
+            IsActive = false,
+            Industries = ["Môi trường", "Năng lượng xanh"],
+            EmployeeCount = 85,
+            ActiveEmployeeCount = 0,
+            TotalMonthlyPayroll = 0m,
+            CreatedAtUtc = new DateTime(2026, 12, 4, 7, 0, 0, DateTimeKind.Utc),
+            UpdatedAtUtc = new DateTime(2026, 12, 13, 14, 0, 0, DateTimeKind.Utc),
+            InternalAuditNote = "BẢO MẬT NỘI BỘ: Tạm ngưng để tái cơ cấu pháp nhân."
+        },
+        new()
+        {
+            Id = Guid.Parse("55555555-5555-5555-5555-555555555555"),
+            Name = "Công ty TNHH Dữ liệu & AI Miền Trung",
+            TaxCode = "0408889991",
+            Address = "Quận Hải Châu, Đà Nẵng",
+            CharterCapital = 120_000_000_000m,
+            EstablishedDate = new DateOnly(2022, 6, 1),
+            Website = "https://ai-mientrung.vn",
+            LastInspectionAt = new DateTime(2026, 12, 1, 8, 0, 0, DateTimeKind.Utc),
+            IsActive = true,
+            Industries = ["CNTT", "AI", "Hạ tầng số"],
+            EmployeeCount = 210,
+            ActiveEmployeeCount = 205,
+            TotalMonthlyPayroll = 5_400_000_000m,
+            CreatedAtUtc = new DateTime(2026, 12, 5, 7, 0, 0, DateTimeKind.Utc),
+            UpdatedAtUtc = new DateTime(2026, 12, 14, 8, 0, 0, DateTimeKind.Utc),
+            InternalAuditNote = "BẢO MẬT NỘI BỘ: Trung tâm dữ liệu Tier-3."
         }
     ];
 }
