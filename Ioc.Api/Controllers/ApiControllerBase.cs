@@ -8,6 +8,7 @@ namespace Ioc.Api.Controllers;
 /// Tự động bọc dữ liệu vào ApiResponse&lt;T&gt;, gắn TraceId và chuyển đổi ServiceResult&lt;T&gt; sang ActionResult.
 /// </summary>
 [ApiController]
+[Produces("application/json")]
 public abstract class ApiControllerBase : ControllerBase
 {
     protected string TraceId => HttpContext.TraceIdentifier;

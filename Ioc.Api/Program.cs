@@ -52,17 +52,16 @@ builder.Services.AddProblemDetails();
 // 4. Đăng ký Options Pattern + Repository + Service vào DI Container
 builder.Services.AddIocApplicationServices(builder.Configuration);
 
-builder.Services.AddOpenApi();
+// 5. Đăng ký tài liệu OpenAPI (v1)
+builder.Services.AddIocOpenApi();
 
 var app = builder.Build();
 
 // HTTP Request Pipeline (thứ tự middleware rất quan trọng!)
 app.UseIocRequestPipeline();
 
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-}
+// Chỉ bật OpenAPI JSON (/openapi/v1.json) & Swagger UI (/swagger) ở Development
+app.UseIocOpenApi();
 
 app.UseAuthorization();
 

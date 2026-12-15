@@ -8,12 +8,17 @@ using Microsoft.Extensions.Options;
 namespace Ioc.Api.Controllers;
 
 [Route("api/v1/health")]
+[Tags("System Health")]
 public sealed class HealthController(
     IOptions<IocApiOptions> options,
     IHostEnvironment environment,
     ICompanyRepository companyRepository) : ApiControllerBase
 {
+    /// <summary>
+    /// Kiểm tra tình trạng hoạt động và cấu hình hiện tại của API server.
+    /// </summary>
     [HttpGet]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     public ActionResult<ApiResponse<object>> Check()
     {
         var payload = new
@@ -30,9 +35,12 @@ public sealed class HealthController(
 
     /// <summary>
     /// Endpoint mô phỏng các loại exception để test GlobalExceptionHandler (CHỈ hoạt động ở môi trường Development).
-    /// GET /api/v1/health/test-error?type=unhandled|notfound|conflict|business
     /// </summary>
     [HttpGet("test-error")]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status500InternalServerError)]
     public ActionResult TestError([FromQuery] string type = "unhandled")
     {
         if (!environment.IsDevelopment())

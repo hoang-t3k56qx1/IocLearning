@@ -193,13 +193,26 @@
   3. **Bắt buộc lọc `SortBy` bằng Whitelist thay vì nhận tên cột tự do:** Khi sang EF Core / SQL ở Phase 03, quy tắc whitelist này giúp ánh xạ sang `Expression` an toàn 100%, không bao giờ dính lỗi bảo mật.
 
 ## Buổi 19 — OpenAPI, Swagger và mô tả endpoint
-- **Ngày học:**
+- **Ngày học:** 15/12/2026
 - **Kiến thức cốt lõi:**
+  - **Phân biệt OpenAPI vs Swagger UI (chuẩn mới .NET 9–10):**
+    - **OpenAPI** là đặc tả chuẩn (JSON/YAML, hiện tại là `OpenAPI 3.1.1`) mô tả toàn bộ endpoint, tham số, request/response schema — được sinh tích hợp sẵn bởi gói chính chủ `Microsoft.AspNetCore.OpenApi` tại `/openapi/v1.json`.
+    - **Swagger UI** (`Swashbuckle.AspNetCore.SwaggerUI`) là giao diện web đọc file `/openapi/v1.json` để hiển thị trực quan và cho phép bấm **Try it out** ngay trên trình duyệt tại `/swagger`.
+  - **XML Documentation Comments tự động vào OpenAPI:**
+    - Bật `<GenerateDocumentationFile>true</GenerateDocumentationFile>` (kèm `<NoWarn>$(NoWarn);1591</NoWarn>`) trong `Ioc.Api.csproj` → .NET 10 tự động đọc toàn bộ `/// <summary>` và `/// <remarks>` trên Controller/DTO đưa thẳng vào `/openapi/v1.json` và Swagger UI mà không cần cấu hình rườm rà.
+  - **Mô tả rõ hợp đồng từng Endpoint bằng Attributes:**
+    - `[Tags("Companies")]`: nhóm endpoint trên Swagger UI.
+    - `[Produces("application/json")]` & `[Consumes("application/json")]`: khai báo rõ MIME type.
+    - `[ProducesResponseType(typeof(ApiResponse<...>), StatusCodes.Status200OK)]` (`201`, `400`, `404`, `409`...): giúp Swagger UI hiển thị đầy đủ schema của **cả case thành công lẫn case lỗi**, đồng thời công cụ sinh client SDK (VD: OpenAPI Generator cho Flutter/Dart) sinh code chính xác.
+  - **Bảo mật tài liệu API:** Chỉ bật `MapOpenApi()` và `UseSwaggerUI()` khi `app.Environment.IsDevelopment()` (tránh lộ toàn bộ danh sách API nội bộ ra Internet ở Production).
 - **Áp dụng vào IOC/ERP:**
+  - Cài `Swashbuckle.AspNetCore.SwaggerUI` và bật XML docs trong [Ioc.Api.csproj](../../Ioc.Api/Ioc.Api.csproj).
+  - Tạo [OpenApiExtensions.cs](../../Ioc.Api/Extensions/OpenApiExtensions.cs) dùng `AddDocumentTransformer` tùy biến `OpenApiInfo` (`IOC/ERP Backend API v1`) và `UseSwaggerUI` trỏ về `/openapi/v1.json`.
+  - Bổ sung đầy đủ `<summary>`, `<remarks>`, `[Tags]`, `[Consumes]`, `[ProducesResponseType]` trên [CompaniesController.cs](../../Ioc.Api/Controllers/CompaniesController.cs), [HealthController.cs](../../Ioc.Api/Controllers/HealthController.cs) và [ApiControllerBase.cs](../../Ioc.Api/Controllers/ApiControllerBase.cs).
 - **3 điều rút ra / Vấn đề còn vướng:**
-  1. 
-  2. 
-  3. 
+  1. **Trên .NET 9–10 không cần cài cả bộ `Swashbuckle.AspNetCore` nặng nề:** Dùng `Microsoft.AspNetCore.OpenApi` chính chủ sinh JSON + chỉ cài thêm `Swashbuckle.AspNetCore.SwaggerUI` (hoặc Scalar) cho giao diện là gọn và chuẩn nhất.
+  2. **Thiếu `[ProducesResponseType]` cho lỗi (`400`, `404`, `409`) khiến Swagger chỉ hiện mỗi `200`:** Frontend/Flutter dev nhìn Swagger sẽ không biết endpoint có thể trả những mã lỗi nào.
+  3. **Bật `DisplayRequestDuration()` trên Swagger UI:** Hiện ngay thời gian phản hồi (ms) cho mỗi lần bấm *Try it out*, rất tiện kiểm tra hiệu năng song song với `X-Elapsed-Ms`.
 
 ## Buổi 20 — API versioning và quy ước thiết kế API
 - **Ngày học:**
