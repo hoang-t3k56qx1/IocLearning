@@ -27,7 +27,7 @@
 
 | Buổi | Nội dung | Sản phẩm đầu ra | Trạng thái |
 | :---: | :--- | :--- | :---: |
-| 16 | Validation và Data Annotations | Kiểm tra dữ liệu đầu vào | `[ ]` |
+| 16 | Validation và Data Annotations | Kiểm tra dữ liệu đầu vào (`Data Annotations`, `[NotInFutureDate]`, `IValidatableObject`, `camelCase` errors) | `[x]` |
 | 17 | Global exception handling, `ProblemDetails` | Chuẩn lỗi API thống nhất | `[ ]` |
 | 18 | Pagination, filtering, sorting, searching | API danh sách có phân trang | `[ ]` |
 | 19 | OpenAPI, Swagger và mô tả endpoint | Tài liệu API có thể kiểm thử | `[ ]` |

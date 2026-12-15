@@ -17,19 +17,22 @@ builder.Services
             new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
     });
 
-// 2. Chuẩn hóa lỗi Model Binding / JSON sai kiểu về đúng format ApiResponse<object>
+// 2. Chuẩn hóa lỗi Model Binding & Data Annotations về đúng format ApiResponse<object>
+// đồng thời đổi tên key lỗi sang camelCase (VD: "TaxCode" -> "taxCode") để khớp JSON/Flutter form
 builder.Services.Configure<ApiBehaviorOptions>(options =>
 {
     options.InvalidModelStateResponseFactory = context =>
     {
         var errors = context.ModelState
             .Where(kv => kv.Value is { Errors.Count: > 0 })
+            .GroupBy(kv => NormalizeModelStateKey(kv.Key))
             .ToDictionary(
-                kv => string.IsNullOrWhiteSpace(kv.Key) ? "request" : kv.Key,
-                kv => kv.Value!.Errors
+                g => g.Key,
+                g => g.SelectMany(kv => kv.Value!.Errors)
                     .Select(e => string.IsNullOrWhiteSpace(e.ErrorMessage)
                         ? "Giá trị không hợp lệ."
                         : e.ErrorMessage)
+                    .Distinct()
                     .ToArray());
 
         var response = ApiResponse<object>.ValidationFail(
@@ -61,3 +64,23 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+static string NormalizeModelStateKey(string key)
+{
+    if (string.IsNullOrWhiteSpace(key))
+        return "request";
+
+    // Bỏ tiền tố JSONPath "$." nếu lỗi đến từ System.Text.Json
+    string cleaned = key.StartsWith("$.", StringComparison.Ordinal) ? key[2..] : key;
+    if (string.IsNullOrWhiteSpace(cleaned))
+        return "request";
+
+    // Đổi từng đoạn sang camelCase (VD: "TaxCode" -> "taxCode", "Industries[0]" -> "industries[0]")
+    string[] segments = cleaned.Split('.', StringSplitOptions.RemoveEmptyEntries);
+    for (int i = 0; i < segments.Length; i++)
+    {
+        segments[i] = JsonNamingPolicy.CamelCase.ConvertName(segments[i]);
+    }
+
+    return string.Join('.', segments);
+}

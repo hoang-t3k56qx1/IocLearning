@@ -124,13 +124,24 @@
   3. **Tách `AddIocApplicationServices` ra file Extension riêng:** Giúp `Program.cs` gọn, đọc 1 lần thấy ngay toàn cảnh hệ thống thay vì phình to hàng trăm dòng khi thêm nhiều module ERP.
 
 ## Buổi 16 — Validation và Data Annotations
-- **Ngày học:**
+- **Ngày học:** 15/12/2026
 - **Kiến thức cốt lõi:**
+  - **2 tầng kiểm tra dữ liệu trong ASP.NET Core:**
+    1. **Input Validation (trước khi vào Action):** kiểm tra định dạng, độ dài, miền giá trị bằng **Data Annotations** (`[Required]`, `[StringLength]`, `[RegularExpression]`, `[Range]`, `[Url]`), **Custom `ValidationAttribute`** (`[NotInFutureDate]`), và **`IValidatableObject`** (kiểm tra danh sách/liên trường). Nhờ `[ApiController]`, ASP.NET Core tự động chặn và trả `400 Bad Request` trước khi code trong Controller/Service kịp chạy.
+    2. **Business Validation (trong tầng Service):** những quy tắc cần truy vấn kho dữ liệu/DB (VD: kiểm tra trùng `TaxCode` → `409 Conflict`).
+  - **Tự viết `ValidationAttribute` vs `IValidatableObject`:**
+    - `ValidationAttribute` ([NotInFutureDateAttribute.cs](../../Ioc.Api/Validation/NotInFutureDateAttribute.cs)): tái sử dụng ở nhiều DTO/property khác nhau (`EstablishedDate`, `JoinedDate`, `InvoiceDate`...).
+    - `IValidatableObject.Validate(...)`: chỉ chạy **sau khi** các attribute trên property đã hợp lệ, phù hợp để kiểm tra quy tắc trên tập hợp (`Industries.Count <= 10`) hoặc so sánh giữa 2 trường với nhau (`StartDate <= EndDate`).
+  - **Chuẩn hóa key lỗi `ModelState` sang `camelCase`:**
+    - ASP.NET Core mặc định dùng tên property C# (`PascalCase`: `"CharterCapital"`), hoặc `"$.charterCapital"` nếu lỗi JSON parse. Dùng `NormalizeModelStateKey` trong `InvalidModelStateResponseFactory` ([Program.cs](../../Ioc.Api/Program.cs)) để mọi key lỗi luôn là `camelCase` khớp 100% với Flutter/Web form.
 - **Áp dụng vào IOC/ERP:**
+  - Tạo [NotInFutureDateAttribute.cs](../../Ioc.Api/Validation/NotInFutureDateAttribute.cs) kiểm tra ngày không nằm ở tương lai và từ năm 1900 trở đi.
+  - Gắn đầy đủ Data Annotations + `IValidatableObject` lên [CreateCompanyRequest.cs](../../Ioc.Api/Contracts/Companies/CreateCompanyRequest.cs) (bao gồm Regex Mã số thuế VN `^\d{10}(-\d{3})?$`), [UpdateCompanyRequest.cs](../../Ioc.Api/Contracts/Companies/UpdateCompanyRequest.cs) và [CompanyQueryRequest.cs](../../Ioc.Api/Contracts/Companies/CompanyQueryRequest.cs).
+  - Xóa toàn bộ đoạn `if` validate đầu vào thủ công trong [CompanyService.cs](../../Ioc.Api/Services/CompanyService.cs).
 - **3 điều rút ra / Vấn đề còn vướng:**
-  1. 
-  2. 
-  3. 
+  1. **Không bao giờ tin validation ở Flutter/Web client:** Client chỉ validate để UX mượt; Backend **bắt buộc** validate lại ở server vì bất kỳ ai cũng có thể gọi thẳng API bằng Postman/curl.
+  2. **`[Range]` với `decimal` phải dùng overload `typeof(decimal)`:** `[Range(typeof(decimal), "1", "1000000000000000")]` thay vì `[Range(1, ...)]` (dùng `double`, dễ mất chính xác với tiền tệ lớn).
+  3. **Lưu ý thứ tự chạy của `IValidatableObject`:** ASP.NET Core chỉ gọi `Validate(...)` khi các attribute cơ bản (`[Required]`, `[Range]`, `[RegularExpression]`...) đã pass hết — tránh việc báo lỗi chồng chéo khi dữ liệu cơ bản còn thiếu.
 
 ## Buổi 17 — Global exception handling, `ProblemDetails`
 - **Ngày học:**

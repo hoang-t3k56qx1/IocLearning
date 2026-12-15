@@ -43,3 +43,21 @@ Content-Type: application/json
 ### 7. Test không tìm thấy (404 Not Found)
 GET {{baseUrl}}/api/v1/companies/99999999-9999-9999-9999-999999999999
 Accept: application/json
+
+### 10. Test Data Annotations + Custom Validation (MST sai regex, vốn <= 0, ngày tương lai, URL lỗi)
+POST {{baseUrl}}/api/v1/companies
+Content-Type: application/json
+
+{
+  "name": "A",
+  "taxCode": "ABC-123",
+  "address": "HN",
+  "charterCapital": 0,
+  "establishedDate": "2099-01-01",
+  "website": "khong-phai-url",
+  "industries": ["CNTT", ""]
+}
+
+### 11. Test Query Validation (minCapital âm -> 400 VALIDATION_ERROR)
+GET {{baseUrl}}/api/v1/companies?minCapital=-500
+Accept: application/json

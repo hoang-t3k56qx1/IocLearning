@@ -111,19 +111,9 @@ public sealed class CompanyService(
         CreateCompanyRequest request,
         CancellationToken ct = default)
     {
-        var errors = new Dictionary<string, string[]>();
-        if (string.IsNullOrWhiteSpace(request.Name))
-            errors["name"] = ["Tên doanh nghiệp không được để trống."];
-        if (string.IsNullOrWhiteSpace(request.TaxCode))
-            errors["taxCode"] = ["Mã số thuế không được để trống."];
-        if (string.IsNullOrWhiteSpace(request.Address))
-            errors["address"] = ["Địa chỉ doanh nghiệp không được để trống."];
-        if (request.CharterCapital <= 0)
-            errors["charterCapital"] = ["Vốn điều lệ phải lớn hơn 0."];
-
-        if (errors.Count > 0)
-            return ServiceResult<CompanyDetailResponse>.ValidationFail(errors);
-
+        // Validation đầu vào (Required, Regex MST, Range, Url, NotInFutureDate...)
+        // đã được ASP.NET Core kiểm tra tự động qua Data Annotations & IValidatableObject.
+        // Tầng Service chỉ tập trung kiểm tra quy tắc nghiệp vụ (VD: trùng MST trong kho dữ liệu).
         string normalizedTaxCode = request.TaxCode.Trim();
         if (await repository.ExistsByTaxCodeAsync(normalizedTaxCode, ct))
         {
@@ -170,17 +160,6 @@ public sealed class CompanyService(
                 ApiErrorCodes.CompanyNotFound,
                 $"Không tìm thấy doanh nghiệp với mã định danh '{id}'.");
         }
-
-        var errors = new Dictionary<string, string[]>();
-        if (string.IsNullOrWhiteSpace(request.Name))
-            errors["name"] = ["Tên doanh nghiệp không được để trống."];
-        if (string.IsNullOrWhiteSpace(request.Address))
-            errors["address"] = ["Địa chỉ doanh nghiệp không được để trống."];
-        if (request.CharterCapital <= 0)
-            errors["charterCapital"] = ["Vốn điều lệ phải lớn hơn 0."];
-
-        if (errors.Count > 0)
-            return ServiceResult<CompanyDetailResponse>.ValidationFail(errors);
 
         company.Name = request.Name.Trim();
         company.Address = request.Address.Trim();
