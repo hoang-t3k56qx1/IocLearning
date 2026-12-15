@@ -21,7 +21,8 @@ docs/
     ├── phase-04-auth-security.md
     ├── phase-05-architecture-realtime.md
     ├── phase-06-integration-deploy.md
-    └── csharp-keywords-cheatsheet.md      # Tra cứu nhanh từ khóa C# (sealed, record, init...)
+    ├── csharp-keywords-cheatsheet.md      # Tra cứu nhanh từ khóa C# (sealed, record, init...)
+    └── phase-01-02-master-review.md       # Tổng hợp lý thuyết & kiến trúc ôn tập Phase 01–02
 ```
 
 ## Tổng quan tiến độ 12 tuần (60 buổi)
