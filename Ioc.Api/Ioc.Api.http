@@ -94,3 +94,7 @@ Accept: application/json
 ### 16. Test Validation lỗi sortBy lạ + pageSize > 100 (400 VALIDATION_ERROR)
 GET {{baseUrl}}/api/v1/companies?sortBy=hack&pageSize=500
 Accept: application/json
+
+### 17. Test API Versioning — gọi phiên bản v2 chưa hỗ trợ
+GET {{baseUrl}}/api/v2/companies
+Accept: application/json

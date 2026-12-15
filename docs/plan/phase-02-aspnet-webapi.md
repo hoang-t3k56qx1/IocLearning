@@ -31,7 +31,7 @@
 | 17 | Global exception handling, `ProblemDetails` | Chuẩn lỗi API thống nhất (`GlobalExceptionHandler : IExceptionHandler`, `AppException`) | `[x]` |
 | 18 | Pagination, filtering, sorting, searching | API danh sách có phân trang (`PagedResult<T>`, whitelist sorting, `MaxPageSize` guard) | `[x]` |
 | 19 | OpenAPI, Swagger và mô tả endpoint | Tài liệu API có thể kiểm thử (`/openapi/v1.json`, `/swagger`, XML docs, `[ProducesResponseType]`) | `[x]` |
-| 20 | API versioning và quy ước thiết kế API | Bộ API `v1` nhất quán (`/api/v1/...`) | `[ ]` |
+| 20 | API versioning và quy ước thiết kế API | Bộ API `v1` nhất quán (`/api/v{version:apiVersion}/...`, `Asp.Versioning`, versioned OpenAPI) | `[x]` |
 
 ---
 
@@ -43,6 +43,6 @@
 
 ## Checklist hoàn thành Phase 02
 
-- [ ] Hoàn thành đủ 10 buổi và kiểm thử tất cả endpoint qua Swagger / Postman / Bruno.
-- [ ] Bộ API `/api/v1/companies` có đầy đủ CRUD, validation, phân trang/lọc và chuẩn lỗi thống nhất.
-- [ ] Đã review code cuối tuần 4 và cập nhật [Notes Phase 02](../notes/phase-02-aspnet-webapi.md).
+- [x] Hoàn thành đủ 10 buổi và kiểm thử tất cả endpoint qua Swagger / Postman / Bruno.
+- [x] Bộ API `/api/v1/companies` có đầy đủ CRUD, validation, phân trang/lọc và chuẩn lỗi thống nhất.
+- [x] Đã review code cuối tuần 4 và cập nhật [Notes Phase 02](../notes/phase-02-aspnet-webapi.md).

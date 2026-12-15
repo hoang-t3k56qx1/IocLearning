@@ -52,8 +52,8 @@ builder.Services.AddProblemDetails();
 // 4. Đăng ký Options Pattern + Repository + Service vào DI Container
 builder.Services.AddIocApplicationServices(builder.Configuration);
 
-// 5. Đăng ký tài liệu OpenAPI (v1)
-builder.Services.AddIocOpenApi();
+// 5. Đăng ký API Versioning (/api/v{version:apiVersion}/...) tích hợp OpenAPI theo từng phiên bản
+builder.Services.AddIocApiVersioning();
 
 var app = builder.Build();
 

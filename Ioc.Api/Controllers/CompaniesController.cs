@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Ioc.Api.Common;
 using Ioc.Api.Contracts.Companies;
 using Ioc.Api.Services;
@@ -8,7 +9,8 @@ namespace Ioc.Api.Controllers;
 /// <summary>
 /// Quản lý thông tin doanh nghiệp trong hệ thống IOC/ERP.
 /// </summary>
-[Route("api/v1/companies")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/companies")]
 [Tags("Companies")]
 public sealed class CompaniesController(ICompanyService companyService) : ApiControllerBase
 {

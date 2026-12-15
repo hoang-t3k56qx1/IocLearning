@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Ioc.Api.Common;
 using Ioc.Api.Configuration;
 using Ioc.Api.Exceptions;
@@ -7,7 +8,8 @@ using Microsoft.Extensions.Options;
 
 namespace Ioc.Api.Controllers;
 
-[Route("api/v1/health")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/health")]
 [Tags("System Health")]
 public sealed class HealthController(
     IOptions<IocApiOptions> options,

@@ -215,10 +215,27 @@
   3. **Bật `DisplayRequestDuration()` trên Swagger UI:** Hiện ngay thời gian phản hồi (ms) cho mỗi lần bấm *Try it out*, rất tiện kiểm tra hiệu năng song song với `X-Elapsed-Ms`.
 
 ## Buổi 20 — API versioning và quy ước thiết kế API
-- **Ngày học:**
+- **Ngày học:** 15/12/2026
 - **Kiến thức cốt lõi:**
+  - **Chiến lược API Versioning thực chiến:**
+    - **URL Segment (`/api/v1/...`, `/api/v2/...`):** rõ ràng, dễ cache, dễ test trên trình duyệt/Postman/Swagger và chuẩn phổ biến nhất cho REST API kết nối Mobile/Flutter.
+    - Hai kiểu khác ít dùng hơn cho REST công khai: Query String (`?api-version=1.0`) và Header (`X-Api-Version: 1.0`).
+  - **Thư viện chính chủ `Asp.Versioning` (.NET 10):**
+    - `Asp.Versioning.Mvc` + `Asp.Versioning.Mvc.ApiExplorer` + `Asp.Versioning.OpenApi`:
+      - `[ApiVersion("1.0")]` và `[Route("api/v{version:apiVersion}/companies")]` thay cho việc hard-code `"v1"` trong từng route.
+      - `ReportApiVersions = true`: tự động trả header `api-supported-versions: 1.0` (và `api-deprecated-versions` khi đánh dấu `[ApiVersion("1.0", Deprecated = true)]`).
+      - `GroupNameFormat = "'v'VVV"` + `SubstituteApiVersionInUrl = true` + `app.MapOpenApi().WithDocumentPerVersion()`: tự động sinh tài liệu `/openapi/v1.json`, `/openapi/v2.json`... và hiển thị dropdown chọn phiên bản ngay trên Swagger UI (`/swagger`).
+  - **Quy ước thiết kế API nhất quán (tổng kết Phase 02):**
+    - URL: danh từ số nhiều, chữ thường, phân tách bằng `-` (`/api/v1/companies`, `/by-tax-code/{taxCode}`).
+    - Payload: luôn dùng Request/Response DTO, không trả trực tiếp Entity.
+    - Response: bọc thống nhất `ApiResponse<T>` (`success`, `code`, `message`, `data`, `errors`, `traceId`) kèm HTTP Status Code chuẩn (`200`, `201`, `400`, `404`, `409`, `422`, `500`).
+    - Danh sách: luôn có phân trang `PagedResult<T>`, lọc, tìm kiếm, sắp xếp theo whitelist và chặn trần `pageSize`.
+    - Vận hành: `X-Correlation-Id`, `X-Elapsed-Ms`, structured logging, `GlobalExceptionHandler` ẩn stack trace ở Production.
 - **Áp dụng vào IOC/ERP:**
+  - Tạo [ApiVersioningExtensions.cs](../../Ioc.Api/Extensions/ApiVersioningExtensions.cs) tích hợp `AddApiVersioning().AddMvc().AddApiExplorer().AddOpenApi()`.
+  - Nâng cấp [OpenApiExtensions.cs](../../Ioc.Api/Extensions/OpenApiExtensions.cs) dùng `MapOpenApi().WithDocumentPerVersion()` và tự động duyệt `app.DescribeApiVersions()` để nạp mọi phiên bản vào Swagger UI.
+  - Gắn `[ApiVersion("1.0")]` và `[Route("api/v{version:apiVersion}/...")]` lên [CompaniesController.cs](../../Ioc.Api/Controllers/CompaniesController.cs) và [HealthController.cs](../../Ioc.Api/Controllers/HealthController.cs).
 - **3 điều rút ra / Vấn đề còn vướng:**
-  1. 
-  2. 
-  3. 
+  1. **Chỉ tạo `v2` khi có Breaking Change (đổi tên/kiểu field, đổi cấu trúc response, bỏ field bắt buộc):** Thêm field mới optional thì giữ nguyên `v1` để tránh nhân đôi code bảo trì không cần thiết.
+  2. **Kết hợp `Asp.Versioning.OpenApi` với `MapOpenApi().WithDocumentPerVersion()` trên .NET 10:** Loại bỏ hoàn toàn cảnh báo `AV0029`/`AV0030` và đảm bảo khi thêm `v2` trong tương lai, Swagger UI tự động có thêm mục chọn `IOC/ERP API V2` mà không cần sửa `Program.cs`.
+  3. **Khi `ReportApiVersions = true`, client/monitoring nhìn ngay response header `api-supported-versions` và `api-deprecated-versions`:** Giúp đội Mobile/Flutter chủ động lên kế hoạch nâng cấp app trước khi tắt phiên bản API cũ.
