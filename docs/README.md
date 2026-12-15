@@ -20,7 +20,8 @@ docs/
     ├── phase-03-database-efcore.md
     ├── phase-04-auth-security.md
     ├── phase-05-architecture-realtime.md
-    └── phase-06-integration-deploy.md
+    ├── phase-06-integration-deploy.md
+    └── csharp-keywords-cheatsheet.md      # Tra cứu nhanh từ khóa C# (sealed, record, init...)
 ```
 
 ## Tổng quan tiến độ 12 tuần (60 buổi)
